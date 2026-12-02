@@ -77,6 +77,7 @@ window.XSH.createAudio = function () {
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     osc.connect(g);
     g.connect(ctx.destination);
+    osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch (_) {} };
     osc.start(t0);
     osc.stop(t0 + dur + 0.02);
   }
@@ -156,6 +157,7 @@ window.XSH.createAudio = function () {
       g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.27);
       src.connect(g);
       g.connect(ctx.destination);
+      src.onended = () => { try { src.disconnect(); g.disconnect(); } catch (_) {} };
       src.start();
     },
     playEasterEgg() {

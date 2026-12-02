@@ -25,6 +25,19 @@
     errEl.textContent = '这个浏览器没启用 WebGL2，换 Chrome / Edge 再试。';
     return;
   }
+  let glLost = false;
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    glLost = true;
+    if (errEl) {
+      errEl.style.display = 'grid';
+      errEl.textContent = '⚠️ 显卡显存暂时紧张，正在尝试自动恢复画面…（若未恢复请刷新页面）';
+    }
+  }, false);
+  canvas.addEventListener('webglcontextrestored', () => {
+    glLost = false;
+    location.reload();
+  }, false);
 
   let scene, hmData = null;
   try {
@@ -145,6 +158,7 @@
   const signage = window.XSH.createSignage(gl);
   const world = window.XSH.buildWorld(scene, terrain, signage);
   const dorm416 = window.XSH.createDorm416EasterEgg(gl, scene, terrain, signage, world);
+  const timeCapsule = window.XSH.createTimeCapsuleEasterEgg(gl, terrain, world);
   const classrooms = window.XSH.createClassrooms(gl, signage, world);
   const player = window.XSH.createPlayer(world);
   const signMesh = signage.uploadBuffer();
@@ -174,12 +188,16 @@
   let vy = 0, onGround = true, walkBob = 0;
   let mode = 'walk'; // 'walk' | 'bike' | 'bus' | 'drone'
   let inDorm416 = false;
+  let preDorm416ViewMode = 'third';
   const labelsEl = document.getElementById('labels');
   function enterDorm416() {
     if (mode === 'bike') dismountBike();
     if (mode === 'bus') exitBus(true);
     if (mode === 'drone') mode = 'walk';
     inDorm416 = true;
+    preDorm416ViewMode = player.state.viewMode;
+    player.state.viewMode = 'first';
+    player.state.viewBlend = 0.0;
     cam.x = dorm416.spawn.x;
     cam.y = dorm416.spawn.y;
     cam.z = dorm416.spawn.z;
@@ -189,10 +207,11 @@
     vy = 0; onGround = true;
     if (labelsEl) labelsEl.style.display = 'none';
     audio.playMount(true);
-    ui.showToast('✨ 已潜入四岭十栋 4F 秘密走廊（前方右侧 416 作者窝 · 左侧 41#-42# 大房间）', 3.4);
+    ui.showToast('✨ 已进入四岭十栋 4F 秘密走廊（第一人称沉浸模式）', 3.0);
   }
   function exitDorm416(silent) {
     inDorm416 = false;
+    player.state.viewMode = preDorm416ViewMode || 'third';
     if (labelsEl) labelsEl.style.display = '';
     if (!silent) {
       const e = dorm416.entryInfo;
@@ -242,8 +261,51 @@
       ui.showToast('已返回室外校园 · ' + prev.title, 2.0);
     }
   }
+  let inTimeCapsule = false;
+  let preTimeCapsuleViewMode = 'third';
+  function enterTimeCapsule() {
+    if (inDorm416) exitDorm416(true);
+    if (classrooms.activeRoomId) exitClassroom(true);
+    if (mode === 'bike') dismountBike();
+    if (mode === 'bus') exitBus(true);
+    if (mode === 'drone') mode = 'walk';
+    inTimeCapsule = true;
+    if (timeCapsule.ensureLoaded) timeCapsule.ensureLoaded();
+    preTimeCapsuleViewMode = player.state.viewMode;
+    player.state.viewMode = 'first';
+    player.state.viewBlend = 0.0;
+    cam.x = timeCapsule.spawn.x;
+    cam.y = timeCapsule.spawn.y;
+    cam.z = timeCapsule.spawn.z;
+    cam.yaw = timeCapsule.spawn.yaw;
+    cam.pitch = timeCapsule.spawn.pitch;
+    cam.roll = 0;
+    vy = 0; onGround = true;
+    if (labelsEl) labelsEl.style.display = 'none';
+    audio.playEasterEgg();
+    ui.showToast('✨ 穿越进【时光隧道】！沿星光长廊漫步浏览 44 张高清时光胶囊记忆集（两头按 E 返回）', 4.0);
+  }
+  function exitTimeCapsule(silent) {
+    if (!inTimeCapsule) return;
+    inTimeCapsule = false;
+    player.state.viewMode = preTimeCapsuleViewMode || 'third';
+    if (labelsEl) labelsEl.style.display = '';
+    if (!silent) {
+      const e = timeCapsule.entryInfo;
+      cam.x = e.returnX;
+      cam.z = e.returnZ;
+      cam.y = world.walkHeightAt(e.returnX, e.returnZ) + player.eyeHeight();
+      cam.yaw = e.returnYaw;
+      cam.pitch = 0.0;
+      cam.roll = 0;
+      vy = 0; onGround = true;
+      audio.playMount(false);
+      ui.showToast('🌸 已回到紫荆树影下', 2.0);
+    }
+  }
   function exitAnyInterior() {
     if (inDorm416) exitDorm416(true);
+    if (inTimeCapsule) exitTimeCapsule(true);
     if (classrooms.activeRoomId) exitClassroom(true);
   }
   function syncCamFromPlayer() {
@@ -297,6 +359,7 @@
     teleport(x, z, yaw) {
       exitAnyInterior();
       if (mode === 'bus') exitBus(true);
+      if (mode === 'drone') { mode = 'walk'; cam.roll = 0; vy = 0; onGround = true; }
       player.startLerpTeleport(x, z, yaw, 0.8);
       if (activeBike) { activeBike.x = x; activeBike.z = z; if (yaw !== undefined) activeBike.yaw = yaw; bikeSpeed = 0; }
     },
@@ -359,7 +422,13 @@
   let groundBuf = gl.createBuffer();
   const skyBuf = gl.createBuffer();
   const dynBuf = gl.createBuffer();
+  const assamBuf = gl.createBuffer();
   const beaconRingBuf = gl.createBuffer();
+  let assamCount = 0;
+  let dynScratch = new Float32Array(32768);
+  let dynCap = 0;
+  let ringScratch = new Float32Array(8192);
+  let ringCap = 0;
 
   gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -375,7 +444,7 @@
 
   let buildingCount = 0, grassCount = 0, aoCount = 0, lightCount = 0;
 
-  function uploadStaticBuffers() {
+  function uploadStaticBuffers(releaseCpuArrays) {
     gl.deleteBuffer(buildingBuf);
     buildingBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buildingBuf);
@@ -400,15 +469,23 @@
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(world.lightVerts), gl.STATIC_DRAW);
     lightCount = world.lightVerts.length / 7;
 
-    let nanCount = 0, maxAbs = 0;
-    for (let i = 0; i < world.verts.length; i += STRIDE) {
-      for (let k = 0; k < 3; k++) {
-        if (!Number.isFinite(world.verts[i + k])) nanCount++;
-        else maxAbs = Math.max(maxAbs, Math.abs(world.verts[i + k]));
-      }
+    if (world.assamStreamVerts && world.assamStreamVerts.length > 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, assamBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(world.assamStreamVerts), gl.STATIC_DRAW);
+      assamCount = world.assamStreamVerts.length / STRIDE;
     }
-    window.__stats = { floats: world.verts.length, verts: buildingCount, grassVerts: grassCount, groundVerts: groundVertCount, nanCount, maxAbs };
+
+    window.__stats = { floats: buildingCount * STRIDE, verts: buildingCount, grassVerts: grassCount, groundVerts: groundVertCount };
     window.__triCount = (buildingCount + grassCount + groundVertCount) / 3;
+
+    // 最终上传到 GPU 后立即释放庞大的 CPU 临时顶点数组，立省 100MB+ 内存，彻底杜绝长时间游玩闪退！
+    if (releaseCpuArrays) {
+      world.verts.length = 0;
+      if (world.grassVerts) world.grassVerts.length = 0;
+      world.aoVerts.length = 0;
+      world.lightVerts.length = 0;
+      if (world.assamStreamVerts) world.assamStreamVerts.length = 0;
+    }
   }
   uploadStaticBuffers();
 
@@ -569,7 +646,8 @@
       }
     }
     S('trees:' + (planted + extraTrees) + ':grass:' + grassTufts);
-    uploadStaticBuffers();
+    cv.width = 0; cv.height = 0; // 释放撒树临时离屏画布内存
+    uploadStaticBuffers(true);
     S('uploaded');
   }
 
@@ -737,13 +815,21 @@
 
   function mountBike(bk) {
     if (mode === 'bus') exitBus(true);
+    if (mode === 'drone') toggleDroneMode();
+    player.cancelLerp();
+    if (player.state.sitting) player.standUp();
+    if (player.state.personalScooterOn) player.state.personalScooterOn = false;
     activeBike = bk;
     mode = 'bike';
+    const gy = world.walkHeightAt(bk.x, bk.z);
     cam.x = bk.x; cam.z = bk.z;
-    cam.y = world.walkHeightAt(bk.x, bk.z) + 1.48;
+    cam.y = gy + 1.48;
     cam.yaw = bk.yaw;
+    player.state.x = bk.x; player.state.y = gy; player.state.z = bk.z;
     player.state.bodyYaw = bk.yaw;
+    player.state.moveYaw = bk.yaw;
     player.state.rideYawOffset = 0;
+    player.state.bikePitch = 0;
     cam.pitch = clamp(cam.pitch, -0.25, 0.35);
     bikeSpeed = 0; wheelie = false; wheelieTime = 0;
     audio.playMount(true);
@@ -752,19 +838,32 @@
 
   function dismountBike() {
     if (!activeBike) return;
-    activeBike.pitch = 0; activeBike.roll = 0;
-    const [nx, nz] = resolve(activeBike.x + Math.cos(cam.yaw) * 1.35, activeBike.z + Math.sin(cam.yaw) * 1.35, 0.7);
-    cam.x = nx; cam.z = nz; cam.y = world.walkHeightAt(nx, nz) + player.eyeHeight(); cam.roll = 0;
+    const bk = activeBike;
+    bk.pitch = 0; bk.roll = 0;
+    bk._cachedY = undefined; // 重新采样停放位置真实地面高度，防浮空/沉地
+    // 优先停在车身右侧 1.65m，若右侧有墙则自动落到左侧，避免下车卡进车身或墙体！
+    let [nx, nz] = resolve(bk.x + Math.cos(cam.yaw) * 1.65, bk.z + Math.sin(cam.yaw) * 1.65, 0.7);
+    if (Math.hypot(nx - bk.x, nz - bk.z) < 0.95) {
+      [nx, nz] = resolve(bk.x - Math.cos(cam.yaw) * 1.65, bk.z - Math.sin(cam.yaw) * 1.65, 0.7);
+    }
+    const gy = world.walkHeightAt(nx, nz);
+    activeBike = null;
+    mode = 'walk';
+    bikeSpeed = 0; wheelie = false; wheelieTime = 0;
+    vy = 0; onGround = true;
+    cam.x = nx; cam.z = nz; cam.y = gy + player.eyeHeight(); cam.roll = 0;
+    player.state.x = nx; player.state.y = gy; player.state.z = nz;
     player.state.rideYawOffset = 0;
+    player.state.bikePitch = 0;
+    player.state.yaw = cam.yaw; player.state.bodyYaw = cam.yaw; player.state.moveYaw = cam.yaw;
     if (player.state.viewMode === 'cinematic') player.state.viewMode = 'third';
-    activeBike = null; mode = 'walk'; bikeSpeed = 0; wheelie = false;
     audio.playMount(false);
     ui.showToast('已规范停放共享电单车', 1.8);
   }
 
   function summonOrToggleBike() {
     audio.unlock();
-    if (inDorm416 || classrooms.activeRoomId) { ui.showToast('室内不能骑电驴哦，先走出室外再骑吧', 2.0); return; }
+    if (inDorm416 || inTimeCapsule || classrooms.activeRoomId) { ui.showToast('室内不能骑电驴哦，先走出室外再骑吧', 2.0); return; }
     if (mode === 'bike') { dismountBike(); return; }
     if (mode === 'bus') exitBus(true);
     if (mode === 'drone') toggleDroneMode();
@@ -804,7 +903,7 @@
 
   function toggleBusRide() {
     audio.unlock();
-    if (inDorm416 || classrooms.activeRoomId) { ui.showToast('在室内呢，先返回室外再乘摆渡车吧', 2.0); return; }
+    if (inDorm416 || inTimeCapsule || classrooms.activeRoomId) { ui.showToast('在室内呢，先返回室外再乘摆渡车吧', 2.0); return; }
     if (mode === 'bus') { exitBus(false); return; }
     let best = world.buses[0], bd = 1e9;
     for (const b of world.buses) {
@@ -816,21 +915,31 @@
 
   function toggleDroneMode() {
     audio.unlock();
-    if (inDorm416 || classrooms.activeRoomId) { ui.showToast('室内无法起飞无人机，先返回室外吧', 2.0); return; }
+    if (inDorm416 || inTimeCapsule || classrooms.activeRoomId) { ui.showToast('室内无法起飞无人机，先返回室外吧', 2.0); return; }
+    player.cancelLerp();
+    if (player.state.sitting) player.standUp();
     if (mode === 'bike') dismountBike();
     if (mode === 'bus') exitBus(true);
     if (mode === 'drone') {
       mode = 'walk';
-      const [nx, nz] = resolve(cam.x, cam.z, 0.7);
-      cam.x = nx; cam.z = nz; cam.y = world.walkHeightAt(nx, nz) + player.eyeHeight(); cam.roll = 0;
+      const [nx, nz] = resolve(clamp(cam.x, -900, 900), clamp(cam.z, -500, 500), 0.7);
+      const gy = world.walkHeightAt(nx, nz);
+      cam.x = nx; cam.z = nz; cam.y = gy + player.eyeHeight();
+      cam.pitch = clamp(cam.pitch, -0.35, 0.35);
+      cam.roll = 0;
       vy = 0; onGround = true;
-      ui.showToast('已返回地面漫步视角', 1.6);
+      player.state.rideYawOffset = 0;
+      if (player.state.viewMode === 'cinematic') player.state.viewMode = 'third';
+      player.state.x = nx; player.state.y = gy; player.state.z = nz;
+      player.state.yaw = cam.yaw; player.state.bodyYaw = cam.yaw; player.state.moveYaw = cam.yaw;
+      ui.showToast('🚶 已退出航拍，返回地面人物视角', 1.6);
     } else {
       mode = 'drone';
+      player.state.rideYawOffset = 0;
       cam.y = Math.max(cam.y, world.walkHeightAt(cam.x, cam.z) + 52);
       cam.pitch = Math.min(cam.pitch, -0.32);
       cam.roll = 0;
-      ui.showToast('无人机航拍已起飞（俯瞰七坡林场山坡与校园全景）', 2.4);
+      ui.showToast('🛸 无人机航拍已起飞（按 P 或 V 随时返回人物视角）', 2.4);
     }
   }
 
@@ -1012,12 +1121,27 @@
       }
     }
 
-    if (e.code === 'Space' && !inDorm416 && !classrooms.activeRoomId && mode === 'walk' && keys['KeyE'] && dorm416.isNearOutdoorEntry(cam.x, cam.z)) {
+    if (e.code === 'Space' && !inDorm416 && !inTimeCapsule && !classrooms.activeRoomId && mode === 'walk' && keys['KeyE'] && dorm416.isNearOutdoorEntry(cam.x, cam.z)) {
       enterDorm416();
+      return;
+    }
+    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !inDorm416 && !inTimeCapsule && !classrooms.activeRoomId && mode === 'walk' && timeCapsule.isNearOutdoorCapsule(cam.x, cam.z)) {
+      enterTimeCapsule();
       return;
     }
 
     if (e.code === 'KeyE') {
+      if (inTimeCapsule) {
+        const hit = timeCapsule.findInteriorInteract(cam.x, cam.z);
+        if (hit && hit.type === 'exit') {
+          exitTimeCapsule(false);
+        } else if (hit && hit.type === 'photo') {
+          ui.showToast(hit.prompt, 2.2);
+        } else {
+          ui.showToast('走到时光隧道入口或尽头按 [E] 返回校园', 2.0);
+        }
+        return;
+      }
       if (inDorm416) {
         const hit = dorm416.findInteriorInteract(cam.x, cam.z);
         if (hit) {
@@ -1081,13 +1205,9 @@
         // 4. 3 间实拍教室 + 1~4号食堂大厅入口
         const portal = classrooms.findNearOutdoorPortal(cam.x, cam.z);
         if (portal) { enterClassroom(portal.roomId, portal); return; }
-        // 5. 原有校园彩蛋暗门、橘猫、摆渡车、共享电单车
-        if (dorm416.isNearOutdoorEntry(cam.x, cam.z)) {
-          if (keys['Space']) {
-            enterDorm416();
-          } else {
-            ui.showToast('这扇暗门纹丝不动... 试试同时按 [空格 + E]', 2.2);
-          }
+        // 5. 原有校园彩蛋暗门（纯隐藏彩蛋，无任何界面提示）、橘猫、摆渡车、共享电单车
+        if (dorm416.isNearOutdoorEntry(cam.x, cam.z) && keys['Space']) {
+          enterDorm416();
           return;
         }
         const cat = findNearestCat(4.8);
@@ -1097,6 +1217,12 @@
           ui.showToast('🐱 喵~ ' + cat.name + ' 咕噜咕噜蹭了蹭你的裤脚！（好感度 +' + cat.pets + '）', 2.4);
           return;
         }
+        const kickedBall = world.kickNearestBall && world.kickNearestBall(cam.x, cam.y - player.eyeHeight(), cam.z, Math.sin(cam.yaw), -Math.cos(cam.yaw), (keys['ShiftLeft'] || keys['ShiftRight']) ? 25.0 : 20.5);
+        if (kickedBall) {
+          audio.playLand();
+          ui.showToast('⚽ 嘭！大力抽射！瞄准球门网踢进去！', 1.5);
+          return;
+        }
         const nb = findNearestBus(8.0);
         if (nb) { boardBus(nb); return; }
         const bk = findNearestBike(5.5);
@@ -1104,6 +1230,10 @@
         else ui.showToast('附近暂无可互动目标，可走近光柱/教室门/彩蛋按 E，或按 B 召唤共享电驴', 2.2);
       }
     } else if (e.code === 'KeyV') {
+      if (mode === 'drone') {
+        toggleDroneMode();
+        return;
+      }
       const inVeh = (mode === 'bike' || mode === 'bus');
       const vm = player.toggleViewMode(inVeh);
       const label = vm === 'cinematic'
@@ -1151,8 +1281,11 @@
   addEventListener('keyup', e => { keys[e.code] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; dragging = false; });
 
+  let renderScale = 1.0;
   function resize() {
-    const dpr = Math.min(devicePixelRatio || 1, 2);
+    // 针对 2K/高分屏笔记本优化：默认上限 1.15x DPR + 动态分辨率护航 60fps，画质依然锐利且帧率翻倍！
+    const baseDpr = Math.min(devicePixelRatio || 1, 1.15);
+    const dpr = Math.max(0.75, baseDpr * renderScale);
     canvas.width = Math.floor(innerWidth * dpr);
     canvas.height = Math.floor(innerHeight * dpr);
   }
@@ -1183,6 +1316,9 @@
   window.__teleport = (x, z) => { exitAnyInterior(); const [cx, cz] = world.findClearSpot(x, z, 0, 1, 0); cam.x = cx; cam.z = cz; cam.y = world.walkHeightAt(cx, cz) + player.eyeHeight(); };
   window.__enterDorm416 = () => enterDorm416();
   window.__exitDorm416 = () => exitDorm416(false);
+  window.__enterTimeCapsule = () => enterTimeCapsule();
+  window.__exitTimeCapsule = () => exitTimeCapsule(false);
+  window.__timeCapsule = timeCapsule;
   window.__enterClassroom = id => enterClassroom(id);
   window.__exitClassroom = () => exitClassroom(false);
   window.__dorm416 = dorm416;
@@ -1235,8 +1371,11 @@
   let elapsed = 0;
   let fovDeg = 70;
   let bikeTerrainPitch = 0;
+  let soccerGoals = 0;
+  let lastResizeAt = 0, highFpsStreak = 0, autoResizeCount = 0;
 
   function frame(now) {
+    if (glLost) return;
     window.__fc = (window.__fc || 0) + 1;
     const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
     last = now;
@@ -1265,6 +1404,24 @@
       }
     });
     world.updateCats(elapsed);
+    if (!inDorm416 && !inTimeCapsule && !classrooms.activeRoomId && world.updateSoccerBalls) {
+      const pFeetY = cam.y - player.eyeHeight();
+      const canDribble = (mode === 'walk' && modeManager.mode !== 'MENU');
+      world.updateSoccerBalls(
+        dt,
+        canDribble ? cam.x : undefined,
+        pFeetY,
+        canDribble ? cam.z : undefined,
+        canDribble ? (keys['ShiftLeft'] || keys['ShiftRight'] ? 7.8 : 4.6) : 0,
+        Math.sin(cam.yaw),
+        -Math.cos(cam.yaw),
+        (endLabel) => {
+          soccerGoals++;
+          audio.playCheckin(true);
+          ui.showToast('⚽ GOAL！！精彩破门（' + endLabel + '）！累计进球：' + soccerGoals + ' 球 🎉', 3.4);
+        }
+      );
+    }
 
     const fwdX = Math.sin(cam.yaw), fwdZ = -Math.cos(cam.yaw);
     const rgtX = Math.cos(cam.yaw), rgtZ = Math.sin(cam.yaw);
@@ -1281,7 +1438,35 @@
     if (player.state.lerpActive) {
       syncCamFromPlayer();
     } else if (!isOverlayBlocking()) {
-      if (inDorm416) {
+      if (inTimeCapsule) {
+        let mx = 0, mz = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) { mx += fwdX; mz += fwdZ; }
+        if (keys['KeyS'] || keys['ArrowDown']) { mx -= fwdX; mz -= fwdZ; }
+        if (keys['KeyD'] || keys['ArrowRight']) { mx += rgtX; mz += rgtZ; }
+        if (keys['KeyA'] || keys['ArrowLeft']) { mx -= rgtX; mz -= rgtZ; }
+        const ml = Math.hypot(mx, mz);
+        const spd = turbo ? 6.2 : 3.6;
+        if (ml > 0) {
+          moving = true; curMoveSpd = spd;
+          const [rx, rz] = timeCapsule.resolveInterior(cam.x + (mx / ml) * spd * dt, cam.z + (mz / ml) * spd * dt, 0.36);
+          cam.x = rx; cam.z = rz;
+          walkBob += dt * (turbo ? 11.0 : 7.5);
+        } else {
+          walkBob = 0;
+        }
+        const groundEye = player.eyeHeight();
+        if (keys['Space'] && onGround) { vy = 5.4; onGround = false; audio.playJump(); }
+        const wasAir = !onGround;
+        vy -= 20.0 * dt;
+        cam.y += vy * dt;
+        if (cam.y <= groundEye) {
+          cam.y = groundEye; vy = 0; onGround = true;
+          if (wasAir) audio.playLand();
+        }
+        cam.roll = lerp(cam.roll, 0, Math.min(1, dt * 8));
+        audio.updateMotor(0, false, false);
+        audio.updateSteps(moving, turbo, onGround, dt);
+      } else if (inDorm416) {
         // 四岭十栋 4F 秘密走廊与房间室内步行（平地碰撞 + 丝滑开关门）
         dorm416.updateDoors(dt);
         let mx = 0, mz = 0;
@@ -1392,27 +1577,31 @@
         const targetRoll = steer * clamp(Math.abs(bikeSpeed) / 12, 0, 1) * 0.075;
         cam.roll = lerp(cam.roll, targetRoll, Math.min(1, dt * 8));
 
-        const wantWheelie = !!keys['Space'] && bikeSpeed > 2.4;
+        const wantWheelie = !!keys['Space'] && (bikeSpeed > 0.6 || keys['KeyW'] || keys['ArrowUp']);
         wheelie = wantWheelie;
         if (wheelie) {
+          if (bikeSpeed < 3.6) bikeSpeed = lerp(bikeSpeed, 4.2, Math.min(1, dt * 6));
           wheelieTime += dt;
           if (wheelieTime > bestWheelie) bestWheelie = wheelieTime;
-          bikeSpeed = Math.min(maxSpd + 1.8, bikeSpeed + 2.2 * dt);
+          bikeSpeed = Math.min(maxSpd + 2.4, bikeSpeed + 3.0 * dt);
         } else {
           wheelieTime = 0;
         }
         bikeTerrainPitch = lerp(bikeTerrainPitch, clamp(Math.atan(slope), -0.32, 0.32), Math.min(1, dt * 8));
-        activeBike.pitch = lerp(activeBike.pitch, wheelie ? 0.36 : 0, Math.min(1, dt * 7));
+        const targetWhPitch = wheelie ? (0.50 + Math.sin(elapsed * 7.2) * 0.028) : 0;
+        activeBike.pitch = lerp(activeBike.pitch, targetWhPitch, Math.min(1, dt * (wheelie ? 9.5 : 7.5)));
         activeBike.roll = cam.roll;
+        player.state.bikePitch = activeBike.pitch;
 
         const bFwdX = Math.sin(cam.yaw), bFwdZ = -Math.cos(cam.yaw);
         const nx = cam.x + bFwdX * bikeSpeed * dt;
         const nz = cam.z + bFwdZ * bikeSpeed * dt;
         const [rx, rz] = resolve(nx, nz, 1.05);
         if (Math.hypot(rx - nx, rz - nz) > 0.05) bikeSpeed *= 0.35;
-        cam.x = rx; cam.z = rz;
-        const gy = world.walkHeightAt(rx, rz);
-        cam.y = lerp(cam.y, gy + 1.48 + activeBike.pitch * 0.42, Math.min(1, dt * 16)) + Math.sin(elapsed * 18) * Math.min(0.014, Math.abs(bikeSpeed) * 0.001);
+        cam.x = clamp(rx, -920, 920); cam.z = clamp(rz, -520, 520);
+        const gy = world.walkHeightAt(cam.x, cam.z);
+        cam.y = lerp(cam.y, gy + 1.48 + activeBike.pitch * 0.45, Math.min(1, dt * 16)) + Math.sin(elapsed * 18) * Math.min(0.014, Math.abs(bikeSpeed) * 0.001);
+        if (!Number.isFinite(cam.y) || cam.y < gy + 1.28) cam.y = gy + 1.48;
         activeBike.x = rx; activeBike.z = rz; activeBike.yaw = cam.yaw;
         moving = Math.abs(bikeSpeed) > 0.3;
         audio.updateMotor(bikeSpeed, wheelie, true);
@@ -1459,15 +1648,17 @@
         } else {
           walkBob = 0;
         }
+        cam.x = clamp(cam.x, -920, 920);
+        cam.z = clamp(cam.z, -520, 520);
         const eh = player.eyeHeight();
         const groundEye = world.walkHeightAt(cam.x, cam.z, cam.y - eh) + eh;
         if (keys['Space'] && onGround) { vy = 6.8; onGround = false; audio.playJump(); }
         const wasAir = !onGround;
         vy -= 22.0 * dt;
         cam.y += vy * dt;
-        if (cam.y <= groundEye) {
-          cam.y = (onGround && groundEye - cam.y < 1.2) ? lerp(cam.y, groundEye, Math.min(1, dt * 22)) : groundEye;
-          if (cam.y < groundEye - 0.35) cam.y = groundEye;
+        if (!Number.isFinite(cam.y) || cam.y <= groundEye) {
+          cam.y = (onGround && Number.isFinite(cam.y) && groundEye - cam.y < 1.2) ? lerp(cam.y, groundEye, Math.min(1, dt * 22)) : groundEye;
+          if (!Number.isFinite(cam.y) || cam.y < groundEye - 0.15) cam.y = groundEye;
           vy = 0; onGround = true;
           if (wasAir) audio.playLand();
         }
@@ -1487,9 +1678,13 @@
       if (mode === 'bike' && activeBike) {
         player.state.bodyYaw = activeBike.yaw;
         player.state.moveYaw = activeBike.yaw;
+        player.state.bikePitch = activeBike.pitch || 0;
       } else if (mode === 'bus' && activeBus) {
         player.state.bodyYaw = activeBus.yaw;
         player.state.moveYaw = activeBus.yaw;
+        player.state.bikePitch = 0;
+      } else {
+        player.state.bikePitch = 0;
       }
       player.state.pitch = cam.pitch;
       player.state.onGround = onGround;
@@ -1507,7 +1702,7 @@
 
     const pitchEff = clamp(cam.pitch + (mode === 'bike' && activeBike ? activeBike.pitch * 0.55 + bikeTerrainPitch * 0.45 : 0), -1.48, 1.48);
     const eyeYFirst = cam.y + (mode === 'walk' && !player.state.personalScooterOn && onGround && moving && player.state.viewBlend < 0.2 ? Math.sin(walkBob) * 0.045 : 0);
-    const camPose = player.computeCamera({ x: cam.x, y: eyeYFirst, z: cam.z, yaw: cam.yaw, pitch: pitchEff, roll: cam.roll }, inDorm416 || !!activeRoom, mode);
+    const camPose = player.computeCamera({ x: cam.x, y: eyeYFirst, z: cam.z, yaw: cam.yaw, pitch: pitchEff, roll: cam.roll }, inDorm416 || inTimeCapsule || !!activeRoom, mode);
     const eyePos = camPose.eye;
     const eyeY = eyePos[1];
     const cr = Math.cos(camPose.roll), sr = Math.sin(camPose.roll);
@@ -1537,8 +1732,15 @@
       (inDorm416 || activeRoom) ? 0 : rainLevel
     );
     const dynCount = dynVerts.length / STRIDE;
+    if (dynVerts.length > dynScratch.length) dynScratch = new Float32Array(Math.ceil(dynVerts.length * 1.35));
+    dynScratch.set(dynVerts);
     gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dynVerts), gl.DYNAMIC_DRAW);
+    if (dynVerts.length > dynCap) {
+      dynCap = dynScratch.length;
+      gl.bufferData(gl.ARRAY_BUFFER, dynScratch, gl.DYNAMIC_DRAW);
+    } else if (dynVerts.length > 0) {
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, dynScratch.subarray(0, dynVerts.length));
+    }
 
     const ringVerts = world.buildBeaconRings(elapsed, arr => {
       if (!inDorm416 && !activeRoom) {
@@ -1548,13 +1750,76 @@
       }
     });
     const ringCount = ringVerts.length / 7;
+    if (ringVerts.length > ringScratch.length) ringScratch = new Float32Array(Math.ceil(ringVerts.length * 1.35));
+    ringScratch.set(ringVerts);
     gl.bindBuffer(gl.ARRAY_BUFFER, beaconRingBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(ringVerts), gl.DYNAMIC_DRAW);
+    if (ringVerts.length > ringCap) {
+      ringCap = ringScratch.length;
+      gl.bufferData(gl.ARRAY_BUFFER, ringScratch, gl.DYNAMIC_DRAW);
+    } else if (ringVerts.length > 0) {
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, ringScratch.subarray(0, ringVerts.length));
+    }
 
     /* ---------------- 渲染管线 ---------------- */
     gl.viewport(0, 0, canvas.width, canvas.height);
 
-    if (inDorm416) {
+    if (inTimeCapsule) {
+      // 独立 3D「时光隧道」高清记忆展馆渲染管线（深邃星空蓝金氛围 + 高清无模糊实拍画廊）
+      const tcLight = [0.20, 0.92, 0.34];
+      const tcSunCol = [0.86, 0.88, 0.94];
+      const tcSkyAmb = [0.58, 0.62, 0.72];
+      const tcGndAmb = [0.30, 0.34, 0.42];
+      const tcFogCol = [0.03, 0.05, 0.10];
+      gl.clearColor(tcFogCol[0], tcFogCol[1], tcFogCol[2], 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      gl.useProgram(prog);
+      gl.uniformMatrix4fv(U.uMVP, false, mvp);
+      gl.uniform3f(U.uCam, eyePos[0], eyePos[1], eyePos[2]);
+      gl.uniform3fv(U.uLight, tcLight);
+      gl.uniform3fv(U.uSunCol, tcSunCol);
+      gl.uniform3fv(U.uSkyAmb, tcSkyAmb);
+      gl.uniform3fv(U.uGndAmb, tcGndAmb);
+      gl.uniform3fv(U.uFogCol, tcFogCol);
+      gl.uniform1f(U.uFogNear, 28.0);
+      gl.uniform1f(U.uFogFar, 96.0);
+      gl.uniform1f(U.uExposure, 1.08);
+      gl.uniform1f(U.uNight, 0.35);
+      gl.uniform1f(U.uLateNight, 0.0);
+      gl.uniform1f(U.uRain, 0.0);
+      gl.uniform1f(U.uTime, elapsed);
+      gl.uniform4fv(U.uSeasonW, seasonW);
+      gl.uniform2f(U.uHalfSize, hw, hh);
+      gl.uniform1f(U.uFlat, 0);
+      gl.uniform1f(U.uUseTex, 0);
+      const rm = timeCapsule.getRoomMesh();
+      if (rm.count > 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, rm.buf);
+        bindMainLayout();
+        gl.drawArrays(gl.TRIANGLES, 0, rm.count);
+      }
+      const pm = timeCapsule.getPhotoMesh();
+      if (pm.count > 0) {
+        gl.useProgram(signProg);
+        gl.uniformMatrix4fv(SGU.uMVP, false, mvp);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, pm.tex);
+        gl.uniform1i(SGU.uSignTex, 2);
+        gl.uniform3fv(SGU.uLight, tcLight);
+        gl.uniform3fv(SGU.uSunCol, [0.95, 0.95, 0.96]);
+        gl.uniform3fv(SGU.uSkyAmb, [0.78, 0.78, 0.80]);
+        gl.uniform3fv(SGU.uGndAmb, [0.52, 0.52, 0.54]);
+        gl.uniform3fv(SGU.uFogCol, tcFogCol);
+        gl.uniform1f(SGU.uFogNear, 34.0);
+        gl.uniform1f(SGU.uFogFar, 110.0);
+        gl.uniform1f(SGU.uNight, 0.12);
+        gl.uniform3f(SGU.uCam, eyePos[0], eyePos[1], eyePos[2]);
+        gl.bindBuffer(gl.ARRAY_BUFFER, pm.buf);
+        bindSignLayout();
+        gl.drawArrays(gl.TRIANGLES, 0, pm.count);
+      }
+    } else if (inDorm416) {
       // 四岭十栋 4F 独立室内渲染管线（真实宿舍走廊微暗冷白荧光+绿光应急氛围）
       const inLight = [0.22, 0.90, 0.38];
       const inSunCol = [0.66, 0.70, 0.74];
@@ -1666,13 +1931,20 @@
       bindMainLayout();
       gl.drawArrays(gl.TRIANGLES, 0, activeRoom.staticCount);
 
-      // 室内第三人称也渲染 3D 学生角色
+      // 室内第三人称也渲染 3D 学生角色（复用 dynScratch + bufferSubData 避免每帧重分配显存！）
       if (camPose.showAvatar) {
         const avVerts = [];
         player.appendAvatarMesh(avVerts, elapsed, false);
         if (avVerts.length > 0) {
+          if (avVerts.length > dynScratch.length) dynScratch = new Float32Array(Math.ceil(avVerts.length * 1.35));
+          dynScratch.set(avVerts);
           gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
-          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(avVerts), gl.DYNAMIC_DRAW);
+          if (avVerts.length > dynCap) {
+            dynCap = dynScratch.length;
+            gl.bufferData(gl.ARRAY_BUFFER, dynScratch, gl.DYNAMIC_DRAW);
+          } else {
+            gl.bufferSubData(gl.ARRAY_BUFFER, 0, dynScratch.subarray(0, avVerts.length));
+          }
           bindMainLayout();
           gl.drawArrays(gl.TRIANGLES, 0, avVerts.length / STRIDE);
         }
@@ -1858,6 +2130,12 @@
         gl.drawArrays(gl.TRIANGLES, 0, grassCount);
       }
 
+      if (assamCount > 0 && rainLevel > 0.08) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, assamBuf);
+        bindMainLayout();
+        gl.drawArrays(gl.TRIANGLES, 0, assamCount);
+      }
+
       if (dynCount > 0) {
         gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
         bindMainLayout();
@@ -1886,11 +2164,11 @@
       }
     }
     if (window.__noDepth) gl.enable(gl.DEPTH_TEST);
-    window.__drawInfo = { buildingCount, groundVertCount, dynCount, err: gl.getError() };
+    window.__drawInfo = { buildingCount, groundVertCount, dynCount };
     }
 
     // 2D 雨丝层每帧流畅绘制（室内自动清空）
-    ui.drawRain((inDorm416 || activeRoom) ? 0 : rainLevel, dt, (inDorm416 || activeRoom) ? 0 : skyState.nightF);
+    ui.drawRain((inDorm416 || inTimeCapsule || activeRoom) ? 0 : rainLevel, dt, (inDorm416 || inTimeCapsule || activeRoom) ? 0 : skyState.nightF);
 
     if (window.__wantSnap) {
       window.__wantSnap = false;
@@ -1915,7 +2193,10 @@
 
     let promptText = '';
     if (modeManager.mode !== 'MENU' && !modeManager.isSubtitleVisible) {
-      if (inDorm416) {
+      if (inTimeCapsule) {
+        const hit = timeCapsule.findInteriorInteract(cam.x, cam.z);
+        if (hit) promptText = hit.prompt;
+      } else if (inDorm416) {
         const hit = dorm416.findInteriorInteract(cam.x, cam.z);
         if (hit) promptText = hit.prompt;
       } else if (activeRoom) {
@@ -1933,14 +2214,13 @@
           const portal = classrooms.findNearOutdoorPortal(cam.x, cam.z);
           if (portal) promptText = '🏫 按 [E] 进入 ' + portal.title;
         }
-        if (!promptText && dorm416.isNearOutdoorEntry(cam.x, cam.z)) {
-          promptText = '暗门 · 同时按 [空格 + E] 进入';
-        }
         if (!promptText) {
           const cat = findNearestCat(4.8);
+          const sball = world.findNearestSoccerBall && world.findNearestSoccerBall(cam.x, cam.y - player.eyeHeight(), cam.z, 2.85);
           const nb = findNearestBus(8.0);
           const bk = findNearestBike(5.5);
           if (cat) promptText = '按 [E] 撸一撸 ' + cat.name + ' 🐱';
+          else if (sball) promptText = '⚽ 按 [E] 大力抽射（或直接跑过去带球踢进门网！累计进球 ' + soccerGoals + '）';
           else if (nb) promptText = '按 [E] 乘上 ' + nb.name;
           else if (bk) {
             if (!isBikeUnlockedInCurrentMode(bk)) {
@@ -1955,15 +2235,35 @@
     }
 
     fpsAcc += dt; fpsN++; uiTick += dt;
-    if (fpsAcc >= 0.4) { curFps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
-    if (uiTick >= 0.032) {
+    if (fpsAcc >= 0.8) {
+      curFps = Math.round(fpsN / fpsAcc);
+      fpsAcc = 0; fpsN = 0;
+      // 稳定型动态分辨率（防频繁 resize 导致显存碎片与闪退：冷却 3.5 秒 + 最多微调 4 次）
+      if (autoResizeCount < 4 && (elapsed - lastResizeAt) > 3.5) {
+        if (curFps > 5 && curFps < 38 && renderScale > 0.78) {
+          renderScale = Math.max(0.78, renderScale - 0.08);
+          highFpsStreak = 0; lastResizeAt = elapsed; autoResizeCount++;
+          resize();
+        } else if (curFps >= 58 && renderScale < 1.0) {
+          highFpsStreak++;
+          if (highFpsStreak >= 3) {
+            renderScale = Math.min(1.0, renderScale + 0.06);
+            highFpsStreak = 0; lastResizeAt = elapsed; autoResizeCount++;
+            resize();
+          }
+        } else {
+          highFpsStreak = 0;
+        }
+      }
+    }
+    if (uiTick >= 0.065) {
       uiTick = 0;
       ui.update({
-        cam, mvp, dt: 0.032, time: elapsed, hour: timeOfDay, fps: curFps,
-        locked, nearBuilding: inDorm416 ? dorm416.getZoneName(cam.x, cam.z) : (activeRoom ? activeRoom.name : nearestName(cam.x, cam.z)),
+        cam, mvp, dt: 0.065, time: elapsed, hour: timeOfDay, fps: curFps,
+        locked, nearBuilding: inTimeCapsule ? timeCapsule.getZoneName() : (inDorm416 ? dorm416.getZoneName(cam.x, cam.z) : (activeRoom ? activeRoom.name : nearestName(cam.x, cam.z))),
         mode: (mode === 'bike' && player.state.viewMode !== 'first') ? 'walk' : mode,
         bike: activeBike, bus: activeBus, speed: bikeSpeed, turbo,
-        wheelie, wheelieTime, bestWheelie, promptText, rainLevel: (inDorm416 || activeRoom) ? 0 : rainLevel, slopePct, seasonIdx
+        wheelie, wheelieTime, bestWheelie, promptText, rainLevel: (inDorm416 || inTimeCapsule || activeRoom) ? 0 : rainLevel, slopePct, seasonIdx
       });
     }
 

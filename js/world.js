@@ -113,17 +113,18 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
         const dx = x - s.cx, dz = z - s.cz;
         const lx = dx * s.ca + dz * s.sa;
         const lz = -dx * s.sa + dz * s.ca;
-        if (Math.abs(lx) <= s.hx && Math.abs(lz) <= s.hz) {
+        if (Math.abs(lx) <= s.hx + 0.25 && Math.abs(lz) <= s.hz + 0.25) {
           if (s.yTop > y) y = s.yTop;
         }
       } else {
-        if (x < s.minx || x > s.maxx || z < s.minz || z > s.maxz) continue;
+        if (x < s.minx - 0.5 || x > s.maxx + 0.5 || z < s.minz - 0.5 || z > s.maxz + 0.5) continue;
         const dx = x - s.x0, dz = z - s.z0;
         const along = dx * s.ux + dz * s.uz;
-        if (along >= -0.6 && along <= s.len + 0.6) {
+        if (along >= -0.7 && along <= s.len + 0.7) {
           const lat = dx * s.rx + dz * s.rz;
-          if (Math.abs(lat) <= s.halfW) {
-            const t = Math.max(0, Math.min(1, along / s.len));
+          const padW = s.type === 'road' ? 0.12 : 0.36;
+          if (Math.abs(lat) <= s.halfW + padW) {
+            const t = Math.max(0, Math.min(1, along / (s.len || 1)));
             if (s.type === 'road') {
               const ry = s.y0 + (s.y1 - s.y0) * t;
               if (ry > roadY) roadY = ry;
@@ -136,8 +137,8 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
         }
       }
     }
-    if (roadY > -1e8) return Math.max(roadY, y);
-    return y;
+    const outY = (roadY > -1e8) ? Math.max(roadY, y) : y;
+    return Number.isFinite(outY) ? outY : 0;
   }
 
   // 精确查询已铺设路面高度（路口对接与融合盘专用，不被周边地形高点顶起！）
@@ -555,7 +556,8 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
       const cY = Math.cos(yaw), sY = Math.sin(yaw);
       const fX = 0.878, fZ = 0.478; // 指向操场跑道方向（东南）
       const standBase = baseY;
-      const botY = standBase - 2.4;
+      // 深入地基至 -9.5m，彻底封堵看台西侧/底部与斜坡马路之间的所有缝隙与悬空漏洞！
+      const botY = Math.min(minY, standBase) - 9.5;
       const tiers = 9;
       const stepD = 0.96, stepH = 0.58;
       const sections = [
@@ -565,24 +567,32 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
         { off: 19.8,  len: 19.2, col: [0.22, 0.62, 0.92] }, // 中南天蓝区
         { off: 39.5,  len: 19.2, col: [0.94, 0.78, 0.16] }  // 南侧亮黄区
       ];
-      // 1) 前缘临跑道 1.05m 白色安全护栏矮墙
-      addBox(verts, cx + fX * 4.75, botY, cz + fZ * 4.75, 102.0, (standBase + 1.12) - botY, 0.48, yaw, [0.92, 0.92, 0.90], [0, 0]);
-      // 2) 9 级逐级向后升高实体阶梯混凝土主体 + 顶部彩色座椅面（由前排 baseY+1.05 一路抬升至后排 baseY+6.27，层次分明绝不凹下去！）
+      // 1) 前缘临跑道 1.05m 白色安全护栏矮墙 + 底部全封闭实心大基座（彻底无孔洞）
+      addBox(verts, cx + fX * 0.1, botY, cz + fZ * 0.1, 102.6, (standBase + 1.08) - botY, 9.9, yaw, [0.82, 0.82, 0.80], [0, 0]);
+      addBox(verts, cx + fX * 4.75, botY, cz + fZ * 4.75, 102.4, (standBase + 1.16) - botY, 0.56, yaw, [0.92, 0.92, 0.90], [0, 0]);
+      // 2) 9 级逐级向后升高实体阶梯混凝土主体 + 顶部彩色座椅面（重叠 0.14m 零缝隙！）
       for (let t = 0; t < tiers; t++) {
         const fOff = 4.2 - t * stepD;
         const yTop = standBase + 1.05 + t * stepH;
         const rx = cx + fX * fOff, rz = cz + fZ * fOff;
         // 实心混凝土阶梯底座
-        addBox(verts, rx, botY, rz, 102.0, yTop - botY, stepD + 0.06, yaw, [0.86, 0.86, 0.84], [0, 0]);
+        addBox(verts, rx, botY, rz, 102.2, yTop - botY, stepD + 0.16, yaw, [0.86, 0.86, 0.84], [0, 0]);
         // 5 大彩虹分区座椅带
         for (const sec of sections) {
           const sx = rx + cY * sec.off, sz = rz + sY * sec.off;
           addBox(verts, sx, yTop, sz, sec.len - 0.6, 0.24, 0.66, yaw, sec.col, [0, 0]);
         }
       }
-      // 3) 后排高耸观景走廊 + 1.15m 后背安全护栏墙（站上最高排可俯瞰整个田径场！）
+      // 3) 后排高耸观景走廊填实顶板 + 1.15m 后背安全护栏墙 + 南北两端实心封口挡墙（零缺口、不掉坑！）
       const rearTop = standBase + 1.05 + (tiers - 1) * stepH;
-      addBox(verts, cx - fX * 4.55, botY, cz - fZ * 4.55, 102.4, (rearTop + 1.15) - botY, 0.55, yaw, [0.90, 0.89, 0.86], [0, 0]);
+      addBox(verts, cx - fX * 3.95, botY, cz - fZ * 3.95, 102.6, rearTop - botY, 1.85, yaw, [0.86, 0.86, 0.84], [0, 0]);
+      addBox(verts, cx - fX * 4.65, botY, cz - fZ * 4.65, 102.8, (rearTop + 1.18) - botY, 0.68, yaw, [0.90, 0.89, 0.86], [0, 0]);
+      for (const endS of [-51.1, 51.1]) {
+        const ex = cx + cY * endS, ez = cz + sY * endS;
+        addBox(verts, ex, botY, ez, 0.72, (rearTop + 1.18) - botY, 9.9, yaw, [0.88, 0.87, 0.84], [0, 0]);
+      }
+      // 注册看台顶层走廊与阶梯整体防掉坑行走面
+      addWalkDeck(cx - fX * 3.95, cz - fZ * 3.95, 102.0, 1.8, yaw, rearTop + 0.04);
       // 4) 3 条白色混凝土观赛楼梯过道（注册可行走斜坡，可直接走上最高排看球！）
       for (const aOff of [-29.6, 0.0, 29.6]) {
         const ax0 = cx + cY * aOff + fX * 4.3, az0 = cz + sY * aOff + fZ * 4.3;
@@ -1656,6 +1666,7 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
   })(gmdX, gmdY, gmdZ);
 
   /* ---------------- 3D 标准田径场（按体育场看台真实坐标精准 1:1 贴合卫星操场） ---------------- */
+  let stadiumInfo = { scx: 11.5, scz: -73.3, turfY: 0, dirX: [0.878, 0.478], dirZ: [-0.478, 0.878], yaw: 0.5, pW: 31.0, pL: 48.0 };
   (function buildStadiumDetails() {
     const stand = findB('体育场看台');
     // 由看台长边精确推导真实操场朝向（NE-SW：沿南偏西方向 ux=-0.478, uz=+0.878）
@@ -1672,6 +1683,7 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
     const pW = 31.0, pL = 48.0;
     const c0 = toW(-pW, -pL), c1 = toW(pW, -pL), c2 = toW(pW, pL), c3 = toW(-pW, pL);
     const turfY = sy + 0.30;
+    stadiumInfo = { scx, scz, turfY, dirX, dirZ, yaw, pW, pL };
     quad(verts,
       [c0[0], turfY, c0[1]], [c1[0], turfY, c1[1]], [c2[0], turfY, c2[1]], [c3[0], turfY, c3[1]],
       [0, 1, 0], [0.20, 0.48, 0.22], [9, 1],
@@ -1743,12 +1755,53 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
       }
     }
 
-    // 3. 南北足球门
+    // 3. 南北足球门（含 3D 白色球门网框架 + 后网/侧网/顶网，球踢进去会被稳稳兜住！）
+    const netCol = [0.92, 0.94, 0.96];
     for (const endZ of [-47.5, 47.5]) {
+      const outS = endZ > 0 ? 1 : -1;
+      const depth = 2.30;
+      const backZ = endZ + outS * depth;
+      const midZ = endZ + outS * (depth * 0.5);
+      const gH = 2.44;
       const gL = toW(-3.66, endZ), gR = toW(3.66, endZ), gM = toW(0, endZ);
-      addBox(verts, gL[0], turfY, gL[1], 0.16, 2.44, 0.16, yaw, white, [0, 0]);
-      addBox(verts, gR[0], turfY, gR[1], 0.16, 2.44, 0.16, yaw, white, [0, 0]);
-      addBox(verts, gM[0], turfY + 2.38, gM[1], 7.48, 0.16, 0.16, yaw, white, [0, 0]);
+      // 主球门框（立柱 + 横梁）
+      addBox(verts, gL[0], turfY, gL[1], 0.16, gH, 0.16, yaw, white, [0, 0]);
+      addBox(verts, gR[0], turfY, gR[1], 0.16, gH, 0.16, yaw, white, [0, 0]);
+      addBox(verts, gM[0], turfY + gH - 0.06, gM[1], 7.48, 0.16, 0.16, yaw, white, [0, 0]);
+      // 后部金属支撑框（后立柱 + 后横梁 + 后地梁 + 两侧顶/地纵梁）
+      const bL = toW(-3.66, backZ), bR = toW(3.66, backZ), bM = toW(0, backZ);
+      addBox(verts, bL[0], turfY, bL[1], 0.10, gH - 0.08, 0.10, yaw, poleCol, [0, 0]);
+      addBox(verts, bR[0], turfY, bR[1], 0.10, gH - 0.08, 0.10, yaw, poleCol, [0, 0]);
+      addBox(verts, bM[0], turfY + gH - 0.12, bM[1], 7.36, 0.09, 0.09, yaw, poleCol, [0, 0]);
+      addBox(verts, bM[0], turfY + 0.02, bM[1], 7.36, 0.08, 0.08, yaw, poleCol, [0, 0]);
+      for (const sx of [-3.66, 3.66]) {
+        const sM = toW(sx, midZ);
+        addBox(verts, sM[0], turfY + gH - 0.10, sM[1], 0.08, 0.08, depth, yaw, poleCol, [0, 0]);
+        addBox(verts, sM[0], turfY + 0.02, sM[1], 0.08, 0.08, depth, yaw, poleCol, [0, 0]);
+      }
+      // 3D 白色网格球门网（后网 + 左右侧网 + 顶网）
+      for (let xi = -3.0; xi <= 3.01; xi += 0.60) {
+        const np = toW(xi, backZ);
+        addBox(verts, np[0], turfY + 0.05, np[1], 0.032, gH - 0.16, 0.032, yaw, netCol, [0, 0]);
+        const tp = toW(xi, midZ);
+        addBox(verts, tp[0], turfY + gH - 0.08, tp[1], 0.032, 0.032, depth, yaw, netCol, [0, 0]);
+      }
+      for (let yi = 0.42; yi <= 2.15; yi += 0.42) {
+        addBox(verts, bM[0], turfY + yi, bM[1], 7.30, 0.032, 0.032, yaw, netCol, [0, 0]);
+        for (const sx of [-3.66, 3.66]) {
+          const sM = toW(sx, midZ);
+          addBox(verts, sM[0], turfY + yi, sM[1], 0.032, 0.032, depth, yaw, netCol, [0, 0]);
+        }
+      }
+      for (let di = 0.55; di < depth - 0.2; di += 0.55) {
+        const dz = endZ + outS * di;
+        const tm = toW(0, dz);
+        addBox(verts, tm[0], turfY + gH - 0.08, tm[1], 7.30, 0.032, 0.032, yaw, netCol, [0, 0]);
+        for (const sx of [-3.66, 3.66]) {
+          const sp = toW(sx, dz);
+          addBox(verts, sp[0], turfY + 0.05, sp[1], 0.032, gH - 0.16, 0.032, yaw, netCol, [0, 0]);
+        }
+      }
     }
     // 3b. 田径场东北端半圆草坪「标准升旗台」（1:1 对照校园实拍图 stadium.jpg：三阶汉白玉台基 + 不锈钢围栏 + 三根高耸不锈钢旗杆 + 飘扬五星红旗 + 夜间射灯！）
     (function buildStadiumFlagPlatform() {
@@ -1905,6 +1958,11 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
         const [sx, sz] = toW(sxL, szL);
         addBox(verts, sx, subBaseY, sz, 1.08, (stepH - subBaseY), segLen + 0.05, yaw, colS, [0, 0]);
       }
+    }
+    // 封严观赛大台阶南北两端侧墙，消除侧边缺口
+    for (const endZ of [-50.8, 50.8]) {
+      const [ex, ez] = toW(77.0, endZ);
+      addBox(verts, ex, subBaseY, ez, 7.6, (upperY + 0.22) - subBaseY, 0.65, yaw, plinthCol, [6, 0]);
     }
     // 注册观赛大台阶为平滑可行走坡道（可随时走上走下观赛！）
     addWalkRamp(...toW(73.5, 0), courtY + 0.04, ...toW(80.5, 0), upperY + 0.04, 51.0);
@@ -6477,18 +6535,9 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
         const jx = a[0] + dx * f0, jz = a[1] + dz * f0;
         addBox(verts, jx, y0 - 0.5, jz, 0.24, wallH + 1.0, 0.34, yaw, postC, [0, 0]);
       }
-      // 整段实体碰撞体，彻底防止穿入围挡内部
-      addSolidBoxCollider(midX, midZ, segLen + 0.3, 0.75, yaw, '军事秘密围挡');
-
-      // 在主要外立面中点醒目悬挂「★ 军事秘密 · 严禁入内 ★」蓝色警示大牌
-      if (signage && segLen >= 34) {
-        const my = H(midX, midZ);
-        signage.addSignQuad(midX + nx * 0.22, my + 2.55, midZ + nz * 0.22, 11.5, 1.45, nx, nz, 'sign_military_secret', 0.45);
-      }
+      // 整段实体碰撞体，只保留纯蓝色铁皮围挡，不显示任何文字招牌或地标名称
+      addSolidBoxCollider(midX, midZ, segLen + 0.3, 0.75, yaw, '');
     }
-    // 注册「军事秘密」区域主名牌标签（地图与悬浮名牌直接显示「军事秘密 · XXm」！）
-    const cy = H(cX, cZ);
-    addSolidBoxCollider(cX, cZ, 4.0, 4.0, 0, '军事秘密', true, cy, cy + 5.0);
   })();
   // 全校交叉路口已由 buildRoadPolyline 原生无缝齐平融合（彻底清除全部 16 个凸起灰圆饼！），仅保留 1 岭 1-7 栋前独立圆形石板小广场
   addJunctionPad(-160, 226, 8.2, 'concrete');
@@ -7738,11 +7787,226 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
     yaw: Math.atan2(160 - 54, -(10 - 14))
   };
 
+  /* ---------------- 操场 4 颗可带球/抽射进网的 3D 足球 ---------------- */
+  const soccerBalls = [];
+  (function initSoccerBalls() {
+    const st = stadiumInfo;
+    const spots = [
+      { lx: 0,    lz: 0,     name: '中圈开球' },
+      { lx: 0,    lz: -34.5, name: '北球门点球点' },
+      { lx: 0,    lz: 34.5,  name: '南球门点球点' },
+      { lx: 10.5, lz: -12.0, name: '中场训练球' }
+    ];
+    for (let i = 0; i < spots.length; i++) {
+      const sp = spots[i];
+      const wx = st.scx + sp.lx * st.dirX[0] + sp.lz * st.dirZ[0];
+      const wz = st.scz + sp.lx * st.dirX[1] + sp.lz * st.dirZ[1];
+      soccerBalls.push({
+        id: i,
+        name: sp.name,
+        homeX: wx, homeZ: wz,
+        x: wx, y: st.turfY + 0.28, z: wz,
+        vx: 0, vy: 0, vz: 0,
+        r: 0.28,
+        roll: i * 1.1,
+        moveYaw: st.yaw,
+        scored: false,
+        resetTimer: 0,
+        kickCd: 0
+      });
+    }
+  })();
+
+  function updateSoccerBalls(dt, px, py, pz, pSpd, pFwdX, pFwdZ, onGoal) {
+    const st = stadiumInfo;
+    const groundY = st.turfY;
+    for (let i = 0; i < soccerBalls.length; i++) {
+      const b = soccerBalls[i];
+      if (b.kickCd > 0) b.kickCd = Math.max(0, b.kickCd - dt);
+      if (b.resetTimer > 0) {
+        b.resetTimer -= dt;
+        if (b.resetTimer <= 0) {
+          b.x = b.homeX; b.z = b.homeZ; b.y = groundY + b.r + 0.6;
+          b.vx = 0; b.vy = 1.6; b.vz = 0;
+          b.scored = false;
+        }
+      }
+      // 重力与草地弹跳
+      b.vy -= 18.5 * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.z += b.vz * dt;
+      if (b.y <= groundY + b.r) {
+        b.y = groundY + b.r;
+        if (b.vy < -1.1) b.vy = -b.vy * 0.56;
+        else b.vy = 0;
+        const fric = Math.exp(-1.55 * dt);
+        b.vx *= fric;
+        b.vz *= fric;
+        if (Math.hypot(b.vx, b.vz) < 0.08) { b.vx = 0; b.vz = 0; }
+      } else {
+        const air = Math.exp(-0.22 * dt);
+        b.vx *= air;
+        b.vz *= air;
+      }
+      const hSpd = Math.hypot(b.vx, b.vz);
+      if (hSpd > 0.08) {
+        b.roll += (hSpd * dt) / b.r;
+        b.moveYaw = Math.atan2(b.vx, b.vz);
+      }
+
+      // 玩家接触带球 / 轻轻推射
+      if (px !== undefined && !b.scored && b.kickCd <= 0 && Math.abs(py - groundY) < 2.6) {
+        const dxp = b.x - px, dzp = b.z - pz;
+        const dp = Math.hypot(dxp, dzp);
+        const minD = b.r + 0.62;
+        if (dp < minD && dp > 0.001) {
+          const nx = dxp / dp, nz = dzp / dp;
+          b.x = px + nx * (minD + 0.04);
+          b.z = pz + nz * (minD + 0.04);
+          const kickSpd = Math.max(4.6, (pSpd || 4.0) * 1.48);
+          const dirMixX = nx * 0.65 + (pFwdX || 0) * 0.35;
+          const dirMixZ = nz * 0.65 + (pFwdZ || 0) * 0.35;
+          const dl = Math.hypot(dirMixX, dirMixZ) || 1;
+          b.vx = (dirMixX / dl) * kickSpd;
+          b.vz = (dirMixZ / dl) * kickSpd;
+          if (b.y <= groundY + b.r + 0.05) b.vy = Math.max(b.vy, 1.05);
+          b.kickCd = 0.14;
+        }
+      }
+
+      // 转换到操场局部坐标，判定球门柱、横梁、球门网兜球与进球得分！
+      const rdx = b.x - st.scx, rdz = b.z - st.scz;
+      let lx = rdx * st.dirX[0] + rdz * st.dirX[1];
+      let lz = rdx * st.dirZ[0] + rdz * st.dirZ[1];
+      let vlx = b.vx * st.dirX[0] + b.vz * st.dirX[1];
+      let vlz = b.vx * st.dirZ[0] + b.vz * st.dirZ[1];
+      let dirtyLocal = false;
+
+      for (const endS of [-1, 1]) {
+        const goalZ = endS * 47.5;
+        // 门柱反弹
+        if (b.y < groundY + 2.55) {
+          for (const pxPost of [-3.66, 3.66]) {
+            const pdx = lx - pxPost, pdz = lz - goalZ;
+            const pd = Math.hypot(pdx, pdz);
+            if (pd < b.r + 0.12 && pd > 0.001) {
+              const pnx = pdx / pd, pnz = pdz / pd;
+              lx = pxPost + pnx * (b.r + 0.13);
+              lz = goalZ + pnz * (b.r + 0.13);
+              const dot = vlx * pnx + vlz * pnz;
+              if (dot < 0) {
+                vlx -= 1.75 * dot * pnx;
+                vlz -= 1.75 * dot * pnz;
+              }
+              dirtyLocal = true;
+            }
+          }
+        }
+        // 横梁反弹
+        if (Math.abs(lx) <= 3.76 && Math.abs(lz - goalZ) < b.r + 0.12 && Math.abs(b.y - (groundY + 2.44)) < b.r + 0.12) {
+          vlz = -vlz * 0.72;
+          b.vy = Math.abs(b.vy) * 0.65 + 1.2;
+          dirtyLocal = true;
+        }
+        // 进网检测与 3D 球门网兜球物理！
+        const depthIn = lz * endS;
+        if (Math.abs(lx) < 3.55 && depthIn > 47.62 && depthIn < 50.15 && b.y < groundY + 2.42) {
+          // 球网柔和减速并兜住球
+          const netDamp = Math.exp(-5.8 * dt);
+          vlx *= netDamp;
+          vlz *= netDamp;
+          if (depthIn > 49.48) {
+            lz = endS * 49.48;
+            if (vlz * endS > 0) vlz = -vlz * 0.25;
+            dirtyLocal = true;
+          }
+          if (Math.abs(lx) > 3.36) {
+            lx = Math.sign(lx) * 3.36;
+            vlx = -vlx * 0.28;
+            dirtyLocal = true;
+          }
+          if (!b.scored) {
+            b.scored = true;
+            b.resetTimer = 3.8;
+            if (onGoal) onGoal(endS < 0 ? '北球门' : '南球门', b);
+          }
+        }
+      }
+
+      // 跑道外围柔性反弹（防止球滚出操场）
+      if (!b.scored) {
+        if (Math.abs(lx) > 38.0) { lx = Math.sign(lx) * 38.0; vlx = -vlx * 0.65; dirtyLocal = true; }
+        if (Math.abs(lz) > 55.5) { lz = Math.sign(lz) * 55.5; vlz = -vlz * 0.65; dirtyLocal = true; }
+      }
+      if (dirtyLocal) {
+        b.x = st.scx + lx * st.dirX[0] + lz * st.dirZ[0];
+        b.z = st.scz + lx * st.dirX[1] + lz * st.dirZ[1];
+        b.vx = vlx * st.dirX[0] + vlz * st.dirZ[0];
+        b.vz = vlx * st.dirX[1] + vlz * st.dirZ[1];
+      }
+    }
+  }
+
+  function kickNearestBall(px, py, pz, dirX, dirZ, power) {
+    let best = null, bd = 2.85;
+    for (let i = 0; i < soccerBalls.length; i++) {
+      const b = soccerBalls[i];
+      if (Math.abs(py - b.y) > 2.6) continue;
+      const d = Math.hypot(b.x - px, b.z - pz);
+      if (d < bd) { bd = d; best = b; }
+    }
+    if (!best) return null;
+    const dl = Math.hypot(dirX, dirZ) || 1;
+    const spd = power || 21.5;
+    best.vx = (dirX / dl) * spd;
+    best.vz = (dirZ / dl) * spd;
+    best.vy = 5.4 + Math.min(2.2, (spd - 16) * 0.22);
+    best.kickCd = 0.22;
+    best.scored = false;
+    best.resetTimer = 0;
+    return best;
+  }
+
+  function findNearestSoccerBall(px, py, pz, maxDist) {
+    let best = null, bd = maxDist || 2.85;
+    for (let i = 0; i < soccerBalls.length; i++) {
+      const b = soccerBalls[i];
+      if (Math.abs(py - b.y) > 2.6) continue;
+      const d = Math.hypot(b.x - px, b.z - pz);
+      if (d < bd) { bd = d; best = b; }
+    }
+    return best;
+  }
+
+  function appendSoccerBallMesh(out, b) {
+    const r = b.r;
+    const wCol = [0.97, 0.97, 0.98];
+    const bCol = [0.11, 0.12, 0.14];
+    const y0 = b.y - r;
+    // 3 层交错旋转白盒形成圆润 3D 球体 + 滚动旋转的经典黑斑块
+    addBox(out, b.x, y0 + r * 0.14, b.z, r * 1.72, r * 1.72, r * 1.72, b.moveYaw + b.roll * 0.5, wCol, [0, 0]);
+    addBox(out, b.x, y0 + r * 0.24, b.z, r * 1.90, r * 1.50, r * 1.50, b.moveYaw + 0.78 + b.roll * 0.7, wCol, [0, 0]);
+    addBox(out, b.x, y0 + r * 0.06, b.z, r * 1.46, r * 1.88, r * 1.46, b.moveYaw - 0.52 - b.roll * 0.4, wCol, [0, 0]);
+    // 4 块随滚动旋转的黑色五边形斑块（视觉滚球感超强！）
+    const ang = b.moveYaw + b.roll;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const pr = r * 0.86;
+    const ps = r * 0.54;
+    addBox(out, b.x + ca * pr, b.y - ps * 0.5, b.z + sa * pr, ps, ps, ps, ang, bCol, [0, 0]);
+    addBox(out, b.x - ca * pr, b.y - ps * 0.5, b.z - sa * pr, ps, ps, ps, ang, bCol, [0, 0]);
+    addBox(out, b.x - sa * pr, b.y - ps * 0.25, b.z + ca * pr, ps, ps, ps, ang, bCol, [0, 0]);
+    addBox(out, b.x, b.y + r * 0.56, b.z, ps * 1.05, ps * 0.65, ps * 1.05, ang + 0.4, bCol, [0, 0]);
+  }
+
+  const _dynArr = [];
+  const _ringArr = [];
+
   function buildDynamicVerts(time, activeBikeId, activeBusId, extraBuilder, rainLevel) {
-    const dyn = [];
-    // 阿萨姆场景：雨天自动奔涌 3D 黄泥浆大坡激流与飞溅奶盖泡沫！
+    _dynArr.length = 0;
+    const dyn = _dynArr;
+    // 阿萨姆场景：雨天仅动态生成轻量化飞溅奶盖泡沫粒子（大面积激流本体已静态常驻 GPU assamBuf，零 CPU 拷贝！）
     if (rainLevel && rainLevel > 0.08) {
-      for (let i = 0; i < assamStreamVerts.length; i++) dyn.push(assamStreamVerts[i]);
       const foamCol = [0.94, 0.84, 0.66];
       const mudDrop = [0.76, 0.48, 0.19];
       for (let i = 0; i < assamSplashPts.length; i++) {
@@ -7756,11 +8020,16 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
     }
     for (const bk of bikes) {
       if (bk.id === activeBikeId) continue;
-      appendBikeMesh(dyn, bk.x, walkHeightAt(bk.x, bk.z) + 0.04, bk.z, bk.yaw, bk.pitch, bk.body, bk.accent);
+      if (bk._cachedY === undefined || bk._cx !== bk.x || bk._cz !== bk.z) {
+        bk._cx = bk.x; bk._cz = bk.z;
+        bk._cachedY = walkHeightAt(bk.x, bk.z) + 0.04;
+      }
+      appendBikeMesh(dyn, bk.x, bk._cachedY, bk.z, bk.yaw, bk.pitch, bk.body, bk.accent);
     }
     for (const bus of buses) appendBusMesh(dyn, bus, bus.id === activeBusId);
     for (const cat of cats) appendCatMesh(dyn, cat, time);
     for (const npc of snackNpcs) appendNpcMesh(dyn, npc, time);
+    for (let si = 0; si < soccerBalls.length; si++) appendSoccerBallMesh(dyn, soccerBalls[si]);
     for (const lm of landmarks) {
       const gy = walkHeightAt(lm.x, lm.z) + 0.04;
       const bob = Math.sin(time * 2.6 + lm.x * 0.05) * 0.45;
@@ -7812,7 +8081,8 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
   }
 
   function buildBeaconRings(time, extraDecals) {
-    const arr = [];
+    _ringArr.length = 0;
+    const arr = _ringArr;
     for (const lm of landmarks) {
       const pulse = 0.5 + 0.5 * Math.sin(time * 3.0 + lm.x * 0.1);
       const r = (lm.checked ? 2.8 : 4.2) + pulse * 1.1;
@@ -7838,9 +8108,9 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
     STRIDE, verts, grassVerts, aoVerts, lightVerts, colliders, solidColliders, campusBoundary, allRoads, landmarks, bikes, buses, shuttleStops, shuttlePathPts, cats, lampPositions, treeCounts, bauhiniaSpots,
     spawn: { x: spawnX, z: spawnZ, yaw: spawnYaw, pitch: 0.05 },
     gmd: { x: gmdX, z: gmdZ, frontX: gmdFrontX, frontZ: gmdFrontZ, y: walkHeightAt(gmdFrontX, gmdFrontZ) },
-    assamSpot,
+    assamSpot, assamStreamVerts, stadiumInfo, soccerBalls,
     inPoly, distToPoly, inAnyBuilding, findClearSpot, addTreeGeom, addBauhiniaTreeGeom, addGrassTuft, addLawnShrub, walkHeightAt, roadHeightAt,
     addBox, tri, quad, addDecalQuad, appendBikeMesh,
-    updateBuses, updateCats, buildDynamicVerts, buildBeaconRings
+    updateBuses, updateCats, updateSoccerBalls, kickNearestBall, findNearestSoccerBall, buildDynamicVerts, buildBeaconRings
   };
 };

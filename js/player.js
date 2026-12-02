@@ -31,6 +31,7 @@ window.XSH.createPlayer = function (world) {
     targetThirdDist: 3.65,
     moveYaw: world.spawn.yaw,   // 角色实际移动朝向（移动时转身朝向运动方向，静止时保持原朝向供自由环绕观看正面/侧面！）
     rideYawOffset: 0,           // 骑共享车/乘摆渡车时鼠标自由环绕偏角（不影响车头转向，可绕到车头看正面骑行！）
+    bikePitch: 0,               // 共享车翘头仰角（角色身体、双手随车头同步后仰抬升！）
 
     // 学分商店奖励状态（由 gameplay.js 同步）
     personalScooterUnlocked: false,
@@ -326,10 +327,13 @@ window.XSH.createPlayer = function (world) {
       world.appendBikeMesh(arr, state.x, state.y + 0.02, state.z, yaw, 0, [0.22, 0.88, 0.82], [0.98, 0.82, 0.30]);
     }
 
-    // 辅助：局部盒体（lx=右, ly=脚底向上, lz=朝前为负/朝后为正; swingPitch 绕局部 X 轴摆动）
+    // 辅助：局部盒体（lx=右, ly=脚底向上, lz=朝前为负/朝后为正; swingPitch 绕局部 X 轴摆动；骑车翘头时随车身绕后轮轴同步抬升！）
     const baseY = state.y + (riding ? 0.16 : (sitting ? -0.22 : 0.0));
     const rideZ = riding ? 0.30 : 0.0;
-    const bob = (!riding && !sitting && state.onGround && state.moving) ? Math.abs(Math.sin(state.walkPhase)) * 0.045 : 0;
+    const idleBreath = (!riding && !sitting && !state.moving) ? Math.sin(time * 2.4) * 0.012 : 0;
+    const bob = (!riding && !sitting && state.onGround && state.moving) ? Math.abs(Math.sin(state.walkPhase)) * 0.045 : idleBreath;
+    const whPitch = (riding && state.bikePitch > 0.005) ? state.bikePitch : 0;
+    const cwp = Math.cos(whPitch), swp = Math.sin(whPitch);
 
     function addLimb(px, py, pz, ox, oy, oz, sx, syH, sz, pitchAng, col, param) {
       const cp = Math.cos(pitchAng), sp = Math.sin(pitchAng);
@@ -337,8 +341,17 @@ window.XSH.createPlayer = function (world) {
       const ry = oy * cp - oz * sp;
       const rz = oy * sp + oz * cp;
       const lx = (px + ox) * scale;
-      const ly = (py + ry) * scale + bob;
-      const lz = (pz + rz) * scale;
+      let ly = (py + ry) * scale + bob;
+      let lz = (pz + rz) * scale;
+      // 共享车翘头同步旋转（严格对齐 appendBikeMesh 后轮枢轴：世界相对 y=0.28, lz=+0.55！）
+      if (whPitch > 0.005) {
+        const wyRel = (baseY - state.y) + ly - 0.28;
+        const wzBike = -lz + 0.55;
+        const nWy = wyRel * cwp + wzBike * swp + 0.28;
+        const nWzBike = -wyRel * swp + wzBike * cwp - 0.55;
+        ly = nWy - (baseY - state.y);
+        lz = -nWzBike;
+      }
       // 旋转到世界坐标（注意 addBox 的 lz 正方向是 (-sy, ca)，前向是 (sy, -ca)，即 -lz）
       const wx = state.x + lx * cy - lz * sy;
       const wz = state.z + lx * sy + lz * cy;
@@ -400,19 +413,36 @@ window.XSH.createPlayer = function (world) {
       addLimb( 0.105, 0.72, 0, 0, -0.66, -0.04, 0.14, 0.11, 0.23, legSwingR, shoeCol);
     }
 
-    // 2. 躯干（衣服 + 领口 + 女生百褶裙；骑车/学习时微微前倾！）
+    // 2. 躯干（衣服 + 精细领口/学院领结 + 背包肩带 + 女生百褶裙学院白金边；骑车/学习时微微前倾！）
     const leanZ = rideZ + (sitting ? -0.06 : (riding ? -0.05 : 0));
     addLimb(0, 1.00, leanZ, 0, 0, 0, isFemale ? 0.34 : 0.39, 0.54, 0.21, 0, topMain);
-    addLimb(0, 1.24, -0.07 + leanZ, 0, 0, 0, 0.20, 0.08, 0.10, 0, [0.97, 0.97, 0.96]);
+    addLimb(0, 1.24, -0.07 + leanZ, 0, 0, 0, 0.21, 0.08, 0.11, 0, [0.97, 0.97, 0.96]);
     addLimb(0, 1.18, -0.105 + leanZ, 0, 0, 0, 0.14, 0.14, 0.03, 0, trimCol);
+    // 学院风领结/卫衣抽绳细节
+    if (isFemale) {
+      addLimb(0, 1.19, -0.118 + leanZ, 0, 0, 0, 0.11, 0.055, 0.025, 0, [0.76, 0.18, 0.24]);
+      addLimb(-0.025, 1.13, -0.116 + leanZ, 0, 0, 0, 0.035, 0.09, 0.02, 0, [0.76, 0.18, 0.24]);
+      addLimb( 0.025, 1.13, -0.116 + leanZ, 0, 0, 0, 0.035, 0.09, 0.02, 0, [0.76, 0.18, 0.24]);
+    } else {
+      addLimb(-0.045, 1.13, -0.112 + leanZ, 0, 0, 0, 0.018, 0.14, 0.018, 0, [0.95, 0.96, 0.98]);
+      addLimb( 0.045, 1.13, -0.112 + leanZ, 0, 0, 0, 0.018, 0.14, 0.018, 0, [0.95, 0.96, 0.98]);
+    }
+    // 背包前肩带（自然绕过双肩，消除悬空背包感！）
+    const strapX = isFemale ? 0.125 : 0.145;
+    addLimb(-strapX, 1.07, -0.095 + leanZ, 0, 0, 0, 0.045, 0.36, 0.035, 0, bagCol);
+    addLimb( strapX, 1.07, -0.095 + leanZ, 0, 0, 0, 0.045, 0.36, 0.035, 0, bagCol);
     if (isFemale) {
       addLimb(0, 0.69, rideZ, 0, 0, 0, 0.40, 0.24, 0.27, 0, skirtCol);
       addLimb(0, 0.58, rideZ - 0.03, 0, 0, 0, 0.44, 0.10, 0.30, 0, skirtCol);
+      // 百褶裙底边经典米白学院双线滚边
+      addLimb(0, 0.545, rideZ - 0.03, 0, 0, 0, 0.45, 0.022, 0.308, 0, [0.94, 0.92, 0.86]);
     }
 
-    // 3. 校园双肩包
+    // 3. 校园双肩包（含顶提手 + 暖金小挂件）
     addLimb(0, 1.02, 0.16 + leanZ, 0, 0, 0, 0.28, 0.38, 0.13, 0, bagCol);
     addLimb(0, 0.94, 0.22 + leanZ, 0, 0, 0, 0.22, 0.16, 0.05, 0, isFemale ? [0.82, 0.70, 0.54] : [0.34, 0.42, 0.54]);
+    addLimb(0, 1.22, 0.15 + leanZ, 0, 0, 0, 0.10, 0.04, 0.04, 0, trimCol);
+    addLimb(0.11, 0.88, 0.24 + leanZ, 0, 0, 0, 0.045, 0.055, 0.045, 0, [0.98, 0.80, 0.26]);
 
     // 4. 双臂（骑车：双臂向前伸直稳握车把；坐下学习：双臂前伸扶书/写字/打字！）
     const armX = isFemale ? 0.235 : 0.265;
@@ -457,25 +487,37 @@ window.XSH.createPlayer = function (world) {
       addLimb( armX, 1.22, 0, 0, -0.45, 0, 0.095, 0.11, 0.095, armSwingR, skin);
     }
 
-    // 5. 脖子 + 头部 + 发型 + 眼睛（学习/骑车时同步前倾偏移！）
+    // 5. 脖子 + 头部 + 精细分层发型（刘海/三段渐细晃动高马尾）+ 灵动双眸与淡粉腮红！
     const headZ = rideZ + (sitting ? -0.10 : (riding ? -0.07 : 0));
     const headYOff = sitting ? (-0.03 + Math.sin(time * 2.2) * 0.012) : 0;
     addLimb(0, 1.31 + headYOff, headZ * 0.6 + rideZ * 0.4, 0, 0, 0, 0.10, 0.09, 0.10, 0, skin);
     addLimb(0, 1.48 + headYOff, headZ, 0, 0, 0, 0.27, 0.28, 0.26, 0, skin);
-    addLimb(0, 1.61 + headYOff, 0.01 + headZ, 0, 0, 0, 0.29, 0.11, 0.29, 0, hair);
-    addLimb(0, 1.48 + headYOff, 0.12 + headZ, 0, 0, 0, 0.29, 0.26, 0.08, 0, hair);
+    addLimb(0, 1.61 + headYOff, 0.01 + headZ, 0, 0, 0, 0.295, 0.11, 0.295, 0, hair);
+    addLimb(0, 1.48 + headYOff, 0.12 + headZ, 0, 0, 0, 0.295, 0.26, 0.085, 0, hair);
+    // 前额分层空气刘海（更立体可爱！）
+    addLimb(0, 1.575 + headYOff, -0.125 + headZ, 0, 0, 0, 0.27, 0.065, 0.04, 0, hair);
+    addLimb(-0.08, 1.54 + headYOff, -0.13 + headZ, 0, 0, 0, 0.08, 0.055, 0.035, 0, hair);
+    addLimb( 0.08, 1.54 + headYOff, -0.13 + headZ, 0, 0, 0, 0.08, 0.055, 0.035, 0, hair);
     if (isFemale) {
-      addLimb(-0.14, 1.46 + headYOff, -0.02 + headZ, 0, 0, 0, 0.05, 0.28, 0.16, 0, hair);
-      addLimb( 0.14, 1.46 + headYOff, -0.02 + headZ, 0, 0, 0, 0.05, 0.28, 0.16, 0, hair);
-      const ponySway = Math.sin(time * 3.8 + state.walkPhase) * 0.14 + (state.moving ? 0.22 : 0.06);
-      addLimb(0, 1.50 + headYOff, 0.17 + headZ, 0, -0.14, 0.06, 0.11, 0.30, 0.10, ponySway, hair);
-      addLimb(0, 1.52 + headYOff, 0.16 + headZ, 0, 0, 0, 0.09, 0.05, 0.05, 0, [0.94, 0.42, 0.56]);
+      addLimb(-0.14, 1.45 + headYOff, -0.02 + headZ, 0, 0, 0, 0.052, 0.30, 0.16, 0, hair);
+      addLimb( 0.14, 1.45 + headYOff, -0.02 + headZ, 0, 0, 0, 0.052, 0.30, 0.16, 0, hair);
+      const ponySway = Math.sin(time * 3.8 + state.walkPhase) * 0.14 + (state.moving || riding ? 0.26 : 0.08);
+      // 樱花粉发圈 + 三段渐细飘逸高马尾！
+      addLimb(0, 1.52 + headYOff, 0.16 + headZ, 0, 0, 0, 0.095, 0.055, 0.055, 0, [0.96, 0.44, 0.58]);
+      addLimb(0, 1.50 + headYOff, 0.175 + headZ, 0, -0.08, 0.05, 0.11, 0.15, 0.10, ponySway * 0.75, hair);
+      addLimb(0, 1.50 + headYOff, 0.175 + headZ, 0, -0.20, 0.09, 0.09, 0.15, 0.085, ponySway * 1.15, hair);
+      addLimb(0, 1.50 + headYOff, 0.175 + headZ, 0, -0.31, 0.13, 0.065, 0.12, 0.065, ponySway * 1.45, hair);
     } else {
-      addLimb(-0.14, 1.52 + headYOff, 0.01 + headZ, 0, 0, 0, 0.04, 0.14, 0.20, 0, hair);
-      addLimb( 0.14, 1.52 + headYOff, 0.01 + headZ, 0, 0, 0, 0.04, 0.14, 0.20, 0, hair);
+      addLimb(-0.14, 1.52 + headYOff, 0.01 + headZ, 0, 0, 0, 0.045, 0.15, 0.20, 0, hair);
+      addLimb( 0.14, 1.52 + headYOff, 0.01 + headZ, 0, 0, 0, 0.045, 0.15, 0.20, 0, hair);
     }
-    addLimb(-0.065, 1.49 + headYOff, -0.135 + headZ, 0, 0, 0, 0.038, 0.038, 0.02, 0, eyeCol);
-    addLimb( 0.065, 1.49 + headYOff, -0.135 + headZ, 0, 0, 0, 0.038, 0.038, 0.02, 0, eyeCol);
+    // 双眼 + 眼眸高光点 + 柔粉腮红
+    addLimb(-0.065, 1.485 + headYOff, -0.134 + headZ, 0, 0, 0, 0.040, 0.042, 0.02, 0, eyeCol);
+    addLimb( 0.065, 1.485 + headYOff, -0.134 + headZ, 0, 0, 0, 0.040, 0.042, 0.02, 0, eyeCol);
+    addLimb(-0.055, 1.495 + headYOff, -0.140 + headZ, 0, 0, 0, 0.014, 0.014, 0.012, 0, [0.98, 0.99, 1.0]);
+    addLimb( 0.075, 1.495 + headYOff, -0.140 + headZ, 0, 0, 0, 0.014, 0.014, 0.012, 0, [0.98, 0.99, 1.0]);
+    addLimb(-0.092, 1.445 + headYOff, -0.132 + headZ, 0, 0, 0, 0.042, 0.022, 0.014, 0, [0.98, 0.68, 0.70]);
+    addLimb( 0.092, 1.445 + headYOff, -0.132 + headZ, 0, 0, 0, 0.042, 0.022, 0.014, 0, [0.98, 0.68, 0.70]);
 
     // 6. 10 学分奖励：3D 学士帽（黑帽筒 + 方形帽顶 + 垂坠金色流苏）
     if (state.capAndAuraUnlocked) {
