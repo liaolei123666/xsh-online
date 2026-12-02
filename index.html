@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>相思湖学院 online · 广西民族大学相思湖学院开放世界</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e13; font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+  canvas#c { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  canvas#rain-cv { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 8; }
+
+  /* 顶部左侧 HUD */
+  #hud {
+    position: fixed; left: 14px; top: 14px; color: #eef5ff; z-index: 20;
+    background: rgba(9, 15, 24, 0.58); border: 1px solid rgba(135, 200, 255, 0.24);
+    backdrop-filter: blur(10px); border-radius: 14px; padding: 10px 14px;
+    max-width: 340px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.30);
+    user-select: none;
+  }
+  .hud-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .hud-title { font-size: 15px; font-weight: 700; color: #7ee3ff; letter-spacing: 0.4px; }
+  .badge {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600;
+    background: rgba(126, 227, 255, 0.16); color: #9eeaff; border: 1px solid rgba(126, 227, 255, 0.35);
+    white-space: nowrap;
+  }
+  .badge.bike { background: rgba(88, 236, 236, 0.20); color: #8af7f7; border-color: rgba(88, 236, 236, 0.5); }
+  .badge.bus { background: rgba(56, 168, 255, 0.22); color: #9ad4ff; border-color: rgba(56, 168, 255, 0.5); }
+  .badge.drone { background: rgba(167, 139, 250, 0.22); color: #d8c7ff; border-color: rgba(167, 139, 250, 0.45); }
+  .hud-sub { margin-top: 5px; font-size: 12px; color: #d2e3f8; opacity: 0.94; }
+  .hud-meta { margin-top: 4px; display: flex; justify-content: space-between; font-size: 12px; color: #9db7d4; }
+  .hud-tools { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 5px; }
+  .hud-tools button {
+    background: rgba(255, 255, 255, 0.08); color: #e2effd; border: 1px solid rgba(255, 255, 255, 0.17);
+    border-radius: 7px; padding: 3px 7px; font-size: 11px; cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  .hud-tools button:hover, .hud-tools button.active {
+    background: rgba(126, 227, 255, 0.26); border-color: rgba(126, 227, 255, 0.6); color: #ffffff;
+  }
+
+  /* 顶部右侧小地图 & 打卡计数器 */
+  #topright {
+    position: fixed; right: 14px; top: 14px; z-index: 20; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+    user-select: none;
+  }
+  #minimap-wrap {
+    position: relative; width: 174px; height: 174px; border-radius: 16px; overflow: hidden;
+    border: 2px solid rgba(140, 215, 255, 0.42); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+    cursor: pointer; background: #101922;
+  }
+  #minimap { width: 100%; height: 100%; display: block; }
+  .mm-north {
+    position: absolute; top: 5px; left: 50%; transform: translateX(-50%);
+    font-size: 10px; font-weight: 700; color: #ff6b6b; background: rgba(8, 12, 18, 0.72);
+    padding: 1px 6px; border-radius: 99px; pointer-events: none;
+  }
+  .mm-tip {
+    position: absolute; bottom: 5px; right: 7px; font-size: 10px; color: rgba(230, 244, 255, 0.88);
+    background: rgba(8, 12, 18, 0.62); padding: 1px 6px; border-radius: 6px; pointer-events: none;
+  }
+  #btn-open-map {
+    background: rgba(9, 15, 24, 0.68); color: #7ee3ff; border: 1px solid rgba(126, 227, 255, 0.38);
+    backdrop-filter: blur(8px); border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 600;
+    cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  }
+  #btn-open-map:hover { background: rgba(28, 52, 74, 0.84); }
+
+  /* 实景打卡明信片弹窗 */
+  #postcard {
+    position: fixed; right: 16px; bottom: 56px; z-index: 35; width: 280px;
+    background: rgba(10, 18, 30, 0.90); border: 1px solid rgba(110, 232, 170, 0.55);
+    border-radius: 14px; overflow: hidden; box-shadow: 0 14px 38px rgba(0,0,0,0.52);
+    backdrop-filter: blur(10px); pointer-events: none;
+    opacity: 0; transform: translateY(16px); transition: opacity .3s, transform .3s;
+  }
+  #postcard.show { opacity: 1; transform: translateY(0); }
+  #pc-img { width: 100%; height: 152px; object-fit: cover; display: block; }
+  .pc-body { padding: 10px 12px; }
+  #pc-title { font-size: 13px; font-weight: 700; color: #8dffbe; }
+  #pc-desc { margin-top: 4px; font-size: 11px; color: #cbe0f5; line-height: 1.45; }
+
+  /* 3D 楼名悬浮牌 */
+  #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 10; }
+  .b-label {
+    position: absolute; left: 0; top: 0; white-space: nowrap;
+    font-size: 12px; font-weight: 600; color: #f4f9ff;
+    background: rgba(10, 17, 28, 0.62); border: 1px solid rgba(180, 220, 255, 0.32);
+    padding: 3px 9px; border-radius: 999px; text-shadow: 0 1px 2px rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px); will-change: transform, opacity;
+  }
+  .b-label.is-lm { border-color: rgba(255, 213, 79, 0.85); color: #ffe78a; background: rgba(26, 22, 8, 0.78); }
+  .b-label.is-done { border-color: rgba(56, 232, 144, 0.8); color: #89ffc0; background: rgba(8, 34, 24, 0.78); }
+
+  /* 准星 */
+  #cross {
+    position: fixed; left: 50%; top: 50%; width: 14px; height: 14px;
+    margin: -7px 0 0 -7px; pointer-events: none; opacity: 0.6; z-index: 15;
+  }
+  #cross:before, #cross:after { content: ""; position: absolute; background: #fff; box-shadow: 0 0 3px rgba(0,0,0,0.9); }
+  #cross:before { left: 6px; top: 0; width: 2px; height: 14px; }
+  #cross:after { left: 0; top: 6px; width: 14px; height: 2px; }
+
+  /* 交互提示 & Toast */
+  #prompt {
+    position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%) translateY(8px);
+    opacity: 0; pointer-events: none; z-index: 25; transition: opacity .18s, transform .18s;
+    background: rgba(12, 24, 38, 0.84); color: #ffe784; border: 1px solid rgba(255, 220, 100, 0.55);
+    padding: 8px 18px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.38);
+  }
+  #prompt.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  #toast {
+    position: fixed; left: 50%; top: 18px; transform: translateX(-50%) translateY(-16px);
+    opacity: 0; pointer-events: none; z-index: 40; transition: opacity .25s, transform .25s;
+    background: rgba(8, 22, 34, 0.90); color: #9ff3ff; border: 1px solid rgba(80, 220, 255, 0.55);
+    padding: 8px 18px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.45); backdrop-filter: blur(8px);
+    max-width: 88vw; text-align: center;
+  }
+  @media (max-width: 1140px) {
+    #toast { top: 174px; }
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* 共享电单车第一人称车把 & 仪表盘 */
+  #bike-hud {
+    position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%);
+    pointer-events: none; z-index: 18; opacity: 0; transition: opacity .22s;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  #bike-hud.show { opacity: 1; }
+  #wheelie-badge {
+    margin-bottom: 10px; opacity: 0; transform: scale(0.9); transition: opacity .15s, transform .15s;
+    background: linear-gradient(135deg, rgba(255, 118, 40, 0.92), rgba(255, 196, 45, 0.92));
+    color: #190d02; font-size: 14px; font-weight: 800; padding: 5px 16px; border-radius: 999px;
+    box-shadow: 0 6px 22px rgba(255, 130, 30, 0.5);
+  }
+  #wheelie-badge.show { opacity: 1; transform: scale(1); }
+  #bike-bar {
+    position: relative; width: 350px; height: 94px; transition: transform .06s linear;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  .bar-tube {
+    position: absolute; bottom: 18px; left: 10px; right: 10px; height: 10px; border-radius: 8px;
+    background: linear-gradient(180deg, #4b5563, #1f2937); box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  }
+  .bar-grip {
+    position: absolute; bottom: 14px; width: 66px; height: 18px; border-radius: 8px;
+    background: repeating-linear-gradient(90deg, #1b2028 0 6px, #2b323e 6px 8px);
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .bar-grip.left { left: 0; }
+  .bar-grip.right { right: 0; }
+  .dash-pod {
+    position: relative; z-index: 2; min-width: 146px; padding: 8px 14px 10px;
+    border-radius: 16px; background: rgba(8, 16, 26, 0.90);
+    border: 2px solid rgba(88, 236, 236, 0.65); text-align: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+  }
+  .dash-spd { font-size: 28px; font-weight: 800; color: #7ef7f7; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .dash-unit { font-size: 10px; color: #8cb2cf; letter-spacing: 1px; }
+  .dash-name { margin-top: 2px; font-size: 10px; color: #ffd966; white-space: nowrap; }
+
+  #hint {
+    position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 20;
+    color: #dbe8f8; font-size: 12px; line-height: 1.4; white-space: nowrap;
+    background: rgba(8, 13, 20, 0.58); padding: 7px 16px; border-radius: 10px;
+    border: 1px solid rgba(140, 195, 255, 0.22); backdrop-filter: blur(6px);
+    pointer-events: none; user-select: none; max-width: 96vw; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* 全景大地图 & 实拍打卡清单弹窗 */
+  #map-modal {
+    position: fixed; inset: 0; z-index: 50; display: none; place-items: center;
+    background: rgba(5, 10, 18, 0.74); backdrop-filter: blur(8px);
+  }
+  #map-modal.open { display: grid; }
+  .map-card {
+    width: min(1120px, 94vw); max-height: 86vh;
+    background: rgba(12, 20, 32, 0.95); border: 1px solid rgba(126, 227, 255, 0.32);
+    border-radius: 18px; overflow: hidden; display: grid; grid-template-columns: 1fr 330px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.62); color: #eaf4ff;
+  }
+  .map-left { padding: 14px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+  .map-left-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .map-left-title { font-size: 14px; font-weight: 700; color: #7ee3ff; }
+  .map-left-actions { display: flex; align-items: center; gap: 8px; }
+  .map-left-tip { font-size: 11px; color: #9bb7d4; }
+  #btn-map-switch {
+    background: rgba(38, 200, 255, 0.16); color: #9cf2ff; border: 1px solid rgba(38, 200, 255, 0.45);
+    border-radius: 8px; padding: 4px 10px; font-size: 11px; cursor: pointer;
+  }
+  #btn-map-switch:hover { background: rgba(38, 200, 255, 0.30); }
+  #fullmap-canvas, #official-map-img {
+    width: 100%; height: auto; max-height: 68vh; aspect-ratio: 3636 / 2084;
+    border-radius: 12px; border: 1px solid rgba(140, 210, 255, 0.25); background: #0f1822; display: block;
+  }
+  #fullmap-canvas { cursor: crosshair; }
+  #official-map-img { display: none; object-fit: contain; aspect-ratio: auto; }
+  .map-right {
+    border-left: 1px solid rgba(140, 210, 255, 0.16); padding: 14px;
+    display: flex; flex-direction: column; max-height: 86vh; overflow: hidden;
+  }
+  .map-right-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .map-right-head h3 { margin: 0; font-size: 14px; color: #8fe8ff; }
+  #btn-close-map {
+    background: rgba(255,255,255,0.1); border: none; color: #fff; border-radius: 8px;
+    padding: 4px 10px; cursor: pointer; font-size: 12px;
+  }
+  #btn-close-map:hover { background: rgba(255, 100, 100, 0.35); }
+  #landmark-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding-right: 4px; }
+  .lm-item {
+    display: flex; gap: 9px; align-items: center;
+    background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(140, 200, 255, 0.16);
+    border-radius: 10px; padding: 8px;
+  }
+  .lm-item.done { border-color: rgba(56, 232, 144, 0.5); background: rgba(20, 72, 48, 0.22); }
+  .lm-thumb { width: 70px; height: 64px; border-radius: 7px; object-fit: cover; flex-shrink: 0; }
+  .lm-body { flex: 1; min-width: 0; }
+  .lm-head { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; }
+  .lm-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lm-dist { font-size: 10px; color: #8eb4d6; flex-shrink: 0; }
+  .lm-desc { font-size: 11px; color: #a7bed6; margin: 3px 0 6px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .lm-go {
+    background: rgba(38, 200, 255, 0.18); color: #8ef0ff; border: 1px solid rgba(38, 200, 255, 0.42);
+    border-radius: 6px; padding: 2px 9px; font-size: 11px; cursor: pointer;
+  }
+  .lm-go:hover { background: rgba(38, 200, 255, 0.35); }
+
+  #loading {
+    position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+    background: radial-gradient(circle at 50% 40%, #152538, #090e15); color: #eaf4ff;
+    transition: opacity .4s;
+  }
+  #loading.hide { opacity: 0; pointer-events: none; }
+  .load-box { text-align: center; }
+  .load-title { font-size: 24px; font-weight: 700; color: #7ee3ff; letter-spacing: 1px; }
+  #loading-msg { margin-top: 10px; font-size: 13px; color: #a8c4e0; }
+
+  #err {
+    position: fixed; inset: 0; display: none; place-items: center; color: #ff8a8a; z-index: 90;
+    background: rgba(8, 10, 14, 0.92); font-size: 15px; text-align: center; padding: 40px;
+  }
+
+  /* ==================== 新增：开局双模式主菜单 ==================== */
+  #start-menu {
+    position: fixed; inset: 0; z-index: 55; display: none; place-items: center;
+    background: radial-gradient(circle at 50% 45%, rgba(8, 18, 30, 0.25), rgba(6, 12, 22, 0.58));
+    pointer-events: auto;
+  }
+  #start-menu.show { display: grid; }
+  .menu-card {
+    width: min(760px, 92vw); padding: 28px 30px; border-radius: 22px;
+    background: rgba(10, 18, 30, 0.72); border: 1px solid rgba(140, 215, 255, 0.36);
+    backdrop-filter: blur(14px); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    color: #eef6ff; text-align: center;
+  }
+  .menu-badge {
+    display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 1px;
+    color: #ffe384; background: rgba(255, 212, 92, 0.16); border: 1px solid rgba(255, 212, 92, 0.45);
+    padding: 3px 12px; border-radius: 999px; margin-bottom: 10px;
+  }
+  .menu-title { margin: 0; font-size: 28px; font-weight: 800; color: #ffffff; text-shadow: 0 2px 14px rgba(100, 210, 255, 0.4); }
+  .menu-sub { margin: 6px 0 18px; font-size: 13px; color: #b8d3ec; }
+  .gender-row {
+    display: inline-flex; align-items: center; gap: 8px; margin-bottom: 18px;
+    background: rgba(255, 255, 255, 0.06); padding: 5px 10px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14); font-size: 12px; color: #cfe2f5;
+  }
+  .gender-row button {
+    background: transparent; color: #cfe2f5; border: 1px solid transparent;
+    border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: all .15s;
+  }
+  .gender-row button.active {
+    background: rgba(126, 227, 255, 0.24); color: #ffffff; border-color: rgba(126, 227, 255, 0.65);
+  }
+  .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; text-align: left; }
+  @media (max-width: 640px) { .mode-grid { grid-template-columns: 1fr; } }
+  .mode-btn {
+    background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(140, 210, 255, 0.28);
+    border-radius: 16px; padding: 18px 18px; color: #eef6ff; cursor: pointer;
+    transition: transform .18s, background .18s, border-color .18s, box-shadow .18s;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .mode-btn:hover {
+    transform: translateY(-3px); background: rgba(66, 178, 255, 0.18);
+    border-color: rgba(126, 227, 255, 0.78); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  }
+  .mode-btn.story { border-color: rgba(255, 206, 92, 0.42); background: rgba(255, 192, 72, 0.08); }
+  .mode-btn.story:hover { background: rgba(255, 192, 72, 0.22); border-color: rgba(255, 220, 118, 0.88); }
+  .mode-btn-title { font-size: 16px; font-weight: 800; color: #ffffff; }
+  .mode-btn-desc { font-size: 12px; color: #bfd7ee; line-height: 1.45; }
+  .mode-btn-tag { margin-top: 6px; font-size: 11px; color: #8be8ff; font-weight: 600; }
+  .mode-btn.story .mode-btn-tag { color: #ffe082; }
+
+  /* 左上角：今日任务面板 & 可折叠地标快捷栏 */
+  #left-panels {
+    position: fixed; left: 14px; top: 186px; z-index: 20;
+    display: flex; flex-direction: column; gap: 8px; width: 244px; user-select: none;
+  }
+  .glass-box {
+    background: rgba(9, 15, 24, 0.62); border: 1px solid rgba(135, 200, 255, 0.24);
+    backdrop-filter: blur(10px); border-radius: 13px; padding: 9px 11px; color: #eaf4ff;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  }
+  .gb-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700; color: #8fe8ff; margin-bottom: 6px; }
+  .gb-head button {
+    background: rgba(255,255,255,0.08); color: #cde3f8; border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 6px; padding: 2px 7px; font-size: 10px; cursor: pointer;
+  }
+  .quest-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; font-size: 11px; }
+  .quest-row .q-info { flex: 1; min-width: 0; }
+  .quest-row .q-name { font-weight: 700; color: #f5f9ff; }
+  .quest-row .q-stat { font-size: 10px; color: #9eb9d6; margin-top: 1px; }
+  .quest-row button {
+    background: rgba(56, 189, 248, 0.22); color: #b5ecff; border: 1px solid rgba(56, 189, 248, 0.5);
+    border-radius: 7px; padding: 4px 8px; font-size: 10px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  .quest-row button:hover { background: rgba(56, 189, 248, 0.42); color: #fff; }
+  .q-foot { margin-top: 7px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 10px; color: #9be8c2; }
+
+  #lm-dock.collapsed #lm-dock-list { display: none; }
+  #lm-dock-list { display: flex; flex-direction: column; gap: 4px; max-height: 248px; overflow-y: auto; }
+  .lm-dock-item {
+    display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px; padding: 5px 7px; color: #e6f2ff; cursor: pointer; font-size: 11px;
+    transition: background .15s, border-color .15s;
+  }
+  .lm-dock-item:hover { background: rgba(126, 227, 255, 0.22); border-color: rgba(126, 227, 255, 0.55); }
+  .lm-dock-item.is-gmd {
+    background: rgba(255, 206, 84, 0.16); border-color: rgba(255, 214, 96, 0.65); color: #ffeb99; font-weight: 700;
+  }
+  .lm-key {
+    width: 17px; height: 17px; border-radius: 5px; display: grid; place-items: center;
+    background: rgba(255,255,255,0.12); font-size: 10px; font-weight: 700; flex-shrink: 0;
+  }
+  .lm-name { font-weight: 600; white-space: nowrap; }
+  .lm-sub { font-size: 10px; color: #98b4d0; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 右上角：学分与称号 + 兑换商店 + 独立彩蛋徽章 + 切换模式 */
+  .tr-pill-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .tr-pill {
+    background: rgba(9, 15, 24, 0.72); color: #eef6ff; border: 1px solid rgba(126, 227, 255, 0.36);
+    backdrop-filter: blur(8px); border-radius: 999px; padding: 5px 11px; font-size: 11px; font-weight: 700;
+    cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.28);
+  }
+  .tr-pill:hover { background: rgba(32, 62, 92, 0.85); }
+  .tr-pill.gold { border-color: rgba(255, 214, 96, 0.65); color: #ffe58a; }
+  .tr-pill.egg { border-color: rgba(244, 154, 214, 0.55); color: #ffc2eb; cursor: default; }
+  .tr-pill.egg.all-found { border-color: rgba(92, 245, 168, 0.75); color: #8effc4; }
+
+  #gp-shop-panel {
+    display: none; width: 268px; background: rgba(10, 18, 30, 0.90);
+    border: 1px solid rgba(255, 214, 96, 0.45); border-radius: 14px; padding: 11px 12px;
+    color: #eef6ff; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48); backdrop-filter: blur(12px);
+  }
+  #gp-shop-panel.open { display: block; }
+  .shop-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); font-size: 11px;
+  }
+  .shop-item:last-of-type { border-bottom: none; }
+  .shop-item button {
+    background: rgba(255, 206, 84, 0.22); color: #ffe78a; border: 1px solid rgba(255, 206, 84, 0.58);
+    border-radius: 7px; padding: 4px 8px; font-size: 10px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  .shop-item button.owned { background: rgba(56, 232, 144, 0.22); color: #8dffbe; border-color: rgba(56, 232, 144, 0.55); }
+  #shop-atmo-row { margin-top: 8px; display: flex; gap: 4px; flex-wrap: wrap; }
+  #shop-atmo-row.locked { opacity: 0.48; }
+  #shop-atmo-row button {
+    flex: 1; background: rgba(255,255,255,0.08); color: #e2f0ff; border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 7px; padding: 4px 4px; font-size: 10px; cursor: pointer;
+  }
+
+  /* 早读进度条 & 飘屏弹幕 */
+  #read-bar-wrap {
+    position: fixed; left: 50%; bottom: 132px; transform: translateX(-50%); z-index: 30;
+    width: 300px; background: rgba(10, 18, 30, 0.88); border: 1px solid rgba(255, 214, 96, 0.65);
+    border-radius: 12px; padding: 8px 12px; color: #fff; display: none;
+  }
+  #read-bar-wrap.show { display: block; }
+  .rb-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #ffe58a; margin-bottom: 5px; }
+  .rb-track { width: 100%; height: 8px; border-radius: 99px; background: rgba(255,255,255,0.14); overflow: hidden; }
+  #read-bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #ffd452, #58f0b8); transition: width .08s linear; }
+
+  #float-quotes { position: fixed; inset: 0; pointer-events: none; z-index: 28; overflow: hidden; }
+  .float-quote {
+    position: absolute; left: 100vw; white-space: nowrap; font-size: 18px; font-weight: 800;
+    color: #fff5c4; text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+    animation: quoteFly 4.1s linear forwards;
+  }
+  @keyframes quoteFly {
+    from { transform: translateX(0); opacity: 0.96; }
+    to { transform: translateX(-145vw); opacity: 0.9; }
+  }
+
+  /* 剧本模式：顶部主线指引 & 底部剧情字幕框 & 终章校园报告 */
+  #story-topbar {
+    position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 24;
+    display: none; flex-direction: column; align-items: center; text-align: center;
+    background: rgba(12, 20, 34, 0.80); border: 1px solid rgba(255, 212, 92, 0.55);
+    backdrop-filter: blur(10px); border-radius: 14px; padding: 6px 16px; color: #fff;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4); max-width: 420px;
+  }
+  #story-topbar.show { display: flex; }
+  #story-act-label { font-size: 11px; font-weight: 700; color: #ffe17d; }
+  #story-obj-text { font-size: 13px; font-weight: 700; color: #f4f9ff; margin-top: 2px; }
+
+  #story-subtitle {
+    position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 45;
+    width: min(680px, 90vw); display: none; cursor: pointer;
+    background: rgba(8, 15, 26, 0.90); border: 1px solid rgba(255, 214, 96, 0.62);
+    border-radius: 16px; padding: 14px 20px; color: #f4f9ff;
+    box-shadow: 0 16px 42px rgba(0, 0, 0, 0.58); backdrop-filter: blur(12px);
+  }
+  #story-subtitle.show { display: block; }
+  #story-sub-speaker { font-size: 11px; font-weight: 700; color: #ffe17d; margin-bottom: 5px; }
+  #story-sub-text { font-size: 15px; line-height: 1.55; font-weight: 600; }
+  .story-sub-tip { margin-top: 8px; text-align: right; font-size: 11px; color: #8fe8ff; }
+
+  /* 通用居中弹窗（ESC暂停菜单 / 终章校园报告 / 独立彩蛋弹窗） */
+  .center-modal {
+    position: fixed; inset: 0; z-index: 56; display: none; place-items: center;
+    background: rgba(6, 12, 22, 0.62); backdrop-filter: blur(8px);
+  }
+  .center-modal.show, .center-modal.open { display: grid; }
+  .cm-card {
+    width: min(440px, 90vw); background: rgba(11, 20, 34, 0.94);
+    border: 1px solid rgba(135, 210, 255, 0.42); border-radius: 18px; padding: 22px 24px;
+    color: #eef6ff; box-shadow: 0 22px 60px rgba(0,0,0,0.6); text-align: center;
+  }
+  .cm-card h3 { margin: 0 0 10px; font-size: 18px; color: #ffe384; }
+  .cm-card p { margin: 6px 0; font-size: 13px; color: #cfe2f5; line-height: 1.6; }
+  .cm-btns { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .cm-btns button {
+    background: rgba(64, 180, 255, 0.22); color: #ffffff; border: 1px solid rgba(110, 215, 255, 0.55);
+    border-radius: 10px; padding: 9px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .cm-btns button:hover { background: rgba(64, 180, 255, 0.42); }
+  .cm-btns button.gold { background: rgba(255, 204, 72, 0.24); border-color: rgba(255, 216, 102, 0.68); color: #fff2b2; }
+  .rep-stat {
+    margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.06);
+    text-align: left; font-size: 13px; line-height: 1.7;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<canvas id="rain-cv"></canvas>
+<div id="labels"></div>
+<div id="cross"></div>
+
+<div id="hud">
+  <div class="hud-title-row">
+    <span class="hud-title">相思湖学院 online</span>
+    <span id="mode-badge" class="badge walk">🚶 校园漫步</span>
+  </div>
+  <div id="pos" class="hud-sub">--</div>
+  <div class="hud-meta">
+    <span id="time-val">15:12 · 午后</span>
+    <span id="fps">-- fps</span>
+  </div>
+  <div class="hud-tools">
+    <button type="button" data-time="6.5" data-rain="0">清晨</button>
+    <button type="button" data-time="14.5" data-rain="0">晴午</button>
+    <button type="button" data-time="17.70" data-rain="0">晚霞</button>
+    <button type="button" data-time="21.3" data-rain="0">夜景</button>
+    <button type="button" data-time="1.0" data-rain="0">深夜</button>
+    <button type="button" data-time="20.5" data-rain="1">雨夜</button>
+    <button type="button" id="btn-rain">雨天</button>
+    <button type="button" id="btn-assam" style="background:rgba(217,119,6,.32);border-color:rgba(251,191,36,.6);color:#fde68a">🧋 阿萨姆</button>
+    <button type="button" data-season="0" class="active">春</button>
+    <button type="button" data-season="1">夏</button>
+    <button type="button" data-season="2">秋</button>
+    <button type="button" data-season="3">冬</button>
+    <button type="button" id="btn-bike">小电驴</button>
+    <button type="button" id="btn-bus">摆渡车</button>
+    <button type="button" id="btn-gmd">光明顶</button>
+    <button type="button" id="btn-drone">航拍</button>
+    <button type="button" id="btn-mute">音效</button>
+  </div>
+</div>
+
+<div id="topright">
+  <div class="tr-pill-row">
+    <button id="gp-credit-btn" class="tr-pill gold" type="button">🎓 <span id="gp-credits">0 学分</span> · <span id="gp-title">早八困难户</span> ▾</button>
+    <span id="egg-badge" class="tr-pill egg">🥚 隐藏彩蛋 0/3</span>
+    <button id="btn-return-menu" class="tr-pill" type="button">切换模式</button>
+  </div>
+  <div id="gp-shop-panel">
+    <div class="gb-head"><span>🛒 学分兑换商店</span><span style="font-size:10px;color:#ffd97a">点击兑换立即生效</span></div>
+    <div class="shop-item">
+      <div><b>校园小电驴</b><div style="font-size:10px;color:#9eb9d6">按 F 键开关 · 移速翻倍</div></div>
+      <button id="buy-scooter" type="button">5 学分兑换</button>
+    </div>
+    <div class="shop-item">
+      <div><b>学士帽 & 学霸光环</b><div style="font-size:10px;color:#9eb9d6">3D 学士帽 + 脚底旋转金环</div></div>
+      <button id="buy-cap" type="button">10 学分兑换</button>
+    </div>
+    <div class="shop-item">
+      <div><b>光明顶特权 & 昼夜</b><div style="font-size:10px;color:#9eb9d6">光明顶按 G 放烟花 + 氛围切换</div></div>
+      <button id="buy-fireworks" type="button">15 学分兑换</button>
+    </div>
+    <div id="shop-atmo-row" class="locked">
+      <button type="button" data-shop-atmo="6.6">清晨</button>
+      <button type="button" data-shop-atmo="14.2">白天</button>
+      <button type="button" data-shop-atmo="17.75">黄昏</button>
+      <button type="button" data-shop-atmo="21.3">亮灯夜</button>
+    </div>
+  </div>
+  <div id="minimap-wrap" title="点击打开全景校园地图 (M)">
+    <canvas id="minimap" width="348" height="348"></canvas>
+    <div class="mm-north">N</div>
+    <div class="mm-tip">M 大地图</div>
+  </div>
+  <button id="btn-open-map" type="button"><span id="checkin-count">打卡 0/9</span> · 导览传送</button>
+</div>
+
+<div id="left-panels">
+  <div id="quest-panel" class="glass-box">
+    <div class="gb-head"><span>📋 今日校园任务</span><span style="font-size:10px;color:#ffe384">赚取学分</span></div>
+    <div class="quest-row">
+      <div class="q-info">
+        <div class="q-name">🏃 早八极限赶课</div>
+        <div id="quest-rush-stat" class="q-stat">45秒跑到教学楼签到 +3学分</div>
+      </div>
+      <button id="btn-quest-rush" type="button">开始赶课</button>
+    </div>
+    <div class="quest-row">
+      <div class="q-info">
+        <div class="q-name">📖 光明顶晨间早读</div>
+        <div id="quest-read-stat" class="q-stat">光明顶按E早读5秒 +2学分</div>
+      </div>
+      <button id="btn-quest-read" type="button">去早读</button>
+    </div>
+    <div class="quest-row">
+      <div class="q-info">
+        <div class="q-name">🍢 夜市美食打卡</div>
+        <div id="quest-snack-stat" class="q-stat">已品尝 0/3 家摊位 · 奖励 +4学分</div>
+      </div>
+      <button id="btn-quest-snack" type="button">去逛夜市</button>
+    </div>
+    <div class="quest-row">
+      <div class="q-info">
+        <div class="q-name">🛒 天猫超市采购</div>
+        <div id="quest-tmall-stat" class="q-stat">冰美式+泡面 0/2 · 奖励 +3学分</div>
+      </div>
+      <button id="btn-quest-tmall" type="button">去逛超市</button>
+    </div>
+    <div id="quest-pillar-stat" class="q-foot">核心光柱 0/5</div>
+  </div>
+
+  <div id="lm-dock" class="glass-box">
+    <div class="gb-head">
+      <span>🧭 地标快捷传送 (Alt+1~9)</span>
+      <button id="lm-dock-toggle" type="button">收起 ▴</button>
+    </div>
+    <div id="lm-dock-list"></div>
+  </div>
+</div>
+
+<div id="story-topbar">
+  <div id="story-act-label">第 1 幕 · 07:50 清晨</div>
+  <div id="story-obj-text">主线目标指引</div>
+</div>
+
+<div id="read-bar-wrap">
+  <div class="rb-head"><span>📖 光明顶晨间早读中…</span><span id="read-bar-pct">0%</span></div>
+  <div class="rb-track"><div id="read-bar-fill"></div></div>
+</div>
+<div id="float-quotes"></div>
+
+<div id="story-subtitle">
+  <div id="story-sub-speaker">剧情旁白</div>
+  <div id="story-sub-text"></div>
+  <div class="story-sub-tip">按 [Space] 或点击此处继续 ▸</div>
+</div>
+
+<!-- 开局模式二选一主菜单（3D 光明顶环绕实景为背景） -->
+<div id="start-menu" class="show">
+  <div class="menu-card">
+    <div class="menu-badge">广西民族大学相思湖学院 · 南宁数字科技学院 · WebGL2 开放世界</div>
+    <h1 class="menu-title">相思湖学院 online</h1>
+    <p class="menu-sub">紫荆花开 · 3D 校园漫游 · 实景机房与教室 · 光明顶全景日落与烟花</p>
+    <div class="gender-row">
+      <span>选择角色形象：</span>
+      <button type="button" data-gender="female" class="active">👧 女生（学院马甲）</button>
+      <button type="button" data-gender="male">👦 男生（学院卫衣）</button>
+    </div>
+    <div class="mode-grid">
+      <button id="btn-mode-free" class="mode-btn" type="button">
+        <div class="mode-btn-title">🌍 自由探索模式</div>
+        <div class="mode-btn-desc">随时传送地标 · 自由刷学分 · 进机房/大教室/小教室 · 寻找隐藏彩蛋</div>
+        <div class="mode-btn-tag">进入自由校园 ▸</div>
+      </button>
+      <button id="btn-mode-story" class="mode-btn story" type="button">
+        <div class="mode-btn-title">🎬 剧本模式：早八与光明顶的 24 小时</div>
+        <div class="mode-btn-desc">4 幕沉浸剧情 · 清晨到深夜昼夜流转 · 终章光明顶 3D 烟花与校园报告</div>
+        <div class="mode-btn-tag">开启 24 小时剧本 ▸</div>
+      </button>
+    </div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:#cbd5e1">
+      <span>✨ 本作品由 <b style="color:#fde68a">@林铭泽</b> 独立策划与制作 · 献给每一位相思湖学院的同学</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="btn-feedback-menu" type="button" style="background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.48);color:#bae6fd;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer">💬 反馈与素材投稿</button>
+        <button id="btn-author-menu" type="button" style="background:rgba(251,191,36,.16);border:1px solid rgba(251,191,36,.45);color:#fde68a;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer">👤 作者专属介绍</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ESC 暂停与模式切换菜单 -->
+<div id="pause-menu" class="center-modal">
+  <div class="cm-card">
+    <h3>⏸️ 校园漫游菜单</h3>
+    <p>随时切换模式或角色性别，无需重新加载 3D 场景</p>
+    <div class="gender-row" style="margin:8px 0 4px">
+      <button type="button" data-gender="female" class="active">👧 女生</button>
+      <button type="button" data-gender="male">👦 男生</button>
+    </div>
+    <div class="cm-btns">
+      <button id="pause-resume" type="button">继续游玩 (ESC)</button>
+      <button id="pause-to-free" type="button">切换至 · 自由探索模式</button>
+      <button id="pause-to-story" class="gold" type="button">重新开始 · 剧本模式 (24小时)</button>
+      <button id="pause-to-author" type="button">👤 关于作者 · @林铭泽</button>
+      <button id="pause-to-feedback" type="button">💬 建议反馈 / 抖音素材投稿</button>
+      <button id="pause-to-menu" type="button">返回主菜单</button>
+    </div>
+    <div style="margin-top:10px;font-size:11px;color:#94a3b8">✨ 出品制作：@林铭泽 · 相思湖学院 online</div>
+  </div>
+</div>
+
+<!-- 剧本模式终章【今日校园报告】 -->
+<div id="story-report" class="center-modal">
+  <div class="cm-card">
+    <h3>🎆 今日校园报告 · 圆满收官</h3>
+    <p>早八与光明顶的 24 小时已落下帷幕</p>
+    <div class="rep-stat">
+      <div>⏱️ 总用时：<b id="rep-time">--</b></div>
+      <div>🎓 剧本获得学分：<b id="rep-credits">--</b></div>
+      <div>🏅 专属搞笑称号：<b id="rep-title" style="color:#ffe384">--</b></div>
+    </div>
+    <div class="cm-btns">
+      <button id="rep-go-free" class="gold" type="button">🌍 进入自由探索模式继续逛</button>
+      <button id="rep-go-menu" type="button">返回开局主菜单</button>
+    </div>
+  </div>
+</div>
+
+<!-- 独立校园彩蛋弹窗（与主线/学分完全解耦） -->
+<div id="egg-modal" class="center-modal">
+  <div class="cm-card">
+    <h3 id="egg-modal-title">🥚 发现隐藏彩蛋</h3>
+    <p id="egg-modal-body"></p>
+    <p id="egg-modal-prog" style="font-size:11px;color:#ffc2eb"></p>
+    <div class="cm-btns">
+      <button id="egg-modal-close" class="gold" type="button">收下这份秘密回忆</button>
+    </div>
+  </div>
+</div>
+
+<!-- 天猫校园超市互动货架售卖弹窗 -->
+<div id="tmall-modal" class="center-modal">
+  <div class="cm-card" style="width:min(480px,92vw)">
+    <h3 id="tmall-modal-title" style="color:#ff8a8a">🛒 天猫校园超市 · 货架售卖</h3>
+    <p id="tmall-quest-prog" style="font-size:12px;color:#ffe384">采购任务：冰美式 ○ · 泡面套餐 ○ ｜ 💳 余额 ¥100.0</p>
+    <p id="tmall-bag-list" style="font-size:11px;color:#9eeaff;margin-top:2px">🎒 购物袋空空如也，快挑点零食饮料吧~</p>
+    <div class="cm-btns" style="margin-top:10px">
+      <button type="button" data-tmall-buy="coffee">☕ ¥6.5 早八提神冰美式（移速 +30% · 采购任务项）</button>
+      <button type="button" data-tmall-buy="noodle">🍜 ¥8.5 康师傅牛肉面 + 火腿肠夜宵套餐（采购任务项）</button>
+      <button type="button" data-tmall-buy="water">🥤 ¥5.0 冰镇电解质运动水（移速 +30%）</button>
+      <button type="button" data-tmall-buy="melon">🍉 ¥12.0 切盒冰镇西瓜（南宁解暑 · 移速 +30%）</button>
+      <button type="button" data-tmall-buy="notebook">📓 ¥9.9 期末高数救命笔记本（首购 +1 学分）</button>
+      <button type="button" class="gold" data-tmall-buy="mystery">🎁 1 学分 · 校园神秘零食盲盒（抽学分/彩蛋线索）</button>
+      <button id="tmall-modal-close" type="button" style="background:rgba(255,255,255,0.10);border-color:rgba(255,255,255,0.22)">结账离开 (ESC)</button>
+    </div>
+  </div>
+</div>
+
+<!-- 图书馆后门瑞幸咖啡点单弹窗 -->
+<div id="luckin-modal" class="center-modal">
+  <div class="cm-card" style="width:min(460px,92vw);border-color:rgba(76,144,255,0.65)">
+    <h3 style="color:#7cb8ff">☕ luckin coffee · 图书馆后门点单台</h3>
+    <p id="luckin-wallet" style="font-size:12px;color:#ffe384">💳 校园卡余额 ¥100.0 · 首单点咖啡奖励 +2学分</p>
+    <div class="cm-btns" style="margin-top:12px">
+      <button type="button" data-luckin-buy="coconut">🥥 ¥9.9 生椰拿铁（冰/少甜 · 移速 +30% 30s）</button>
+      <button type="button" data-luckin-buy="orange">🍊 ¥9.9 橙 C 美式（早八续命 · 移速 +30% 30s）</button>
+      <button type="button" data-luckin-buy="velvet">☕ ¥12.9 北海道丝绒拿铁（自习提神 · 移速 +30%）</button>
+      <button type="button" class="gold" data-luckin-buy="moutai">🥃 ¥19.0 酱香拿铁（微醺限定 · 触发趣味台词）</button>
+      <button id="luckin-modal-close" type="button" style="background:rgba(255,255,255,0.10);border-color:rgba(255,255,255,0.22)">取餐离开 (ESC)</button>
+    </div>
+  </div>
+</div>
+
+<!-- 二食堂侧门库迪咖啡点单弹窗 -->
+<div id="cotti-modal" class="center-modal">
+  <div class="cm-card" style="width:min(460px,92vw);border-color:rgba(235,64,76,0.70)">
+    <h3 style="color:#ff7b84">☕ COTTI COFFEE · 二食堂侧门库迪咖啡</h3>
+    <p id="cotti-wallet" style="font-size:12px;color:#ffe384">💳 校园卡余额 ¥100.0 · 首单点咖啡奖励 +2学分</p>
+    <div class="cm-btns" style="margin-top:12px">
+      <button type="button" data-cotti-buy="pampas">🥥 ¥8.8 潘帕斯蓝生酪拿铁（移速 +30% 30s）</button>
+      <button type="button" data-cotti-buy="yuzu">🍋 ¥8.8 柚见美式（清爽解腻 · 移速 +30% 30s）</button>
+      <button type="button" data-cotti-buy="oat">🌾 ¥9.9 燕麦拿铁（二岭早八必备 · 移速 +30%）</button>
+      <button type="button" class="gold" data-cotti-buy="peach">🍑 ¥9.9 桃桃米乳拿铁（人气爆款 · 移速 +30%）</button>
+      <button id="cotti-modal-close" type="button" style="background:rgba(255,255,255,0.10);border-color:rgba(255,255,255,0.22)">取餐离开 (ESC)</button>
+    </div>
+  </div>
+</div>
+
+<div id="postcard">
+  <img id="pc-img" src="" alt="">
+  <div class="pc-body">
+    <div id="pc-title">✨ 已打卡</div>
+    <div id="pc-desc"></div>
+  </div>
+</div>
+
+<div id="bike-hud">
+  <div id="wheelie-badge">🔥 翘头中 0.0s</div>
+  <div id="bike-bar">
+    <div class="bar-tube"></div>
+    <div class="bar-grip left"></div>
+    <div class="bar-grip right"></div>
+    <div class="dash-pod">
+      <div id="bike-spd" class="dash-spd">0</div>
+      <div class="dash-unit">KM/H</div>
+      <div id="bike-name" class="dash-name">相院薄荷青电驴</div>
+    </div>
+  </div>
+</div>
+
+<div id="prompt"></div>
+<div id="toast"></div>
+<div id="hint">WASD 走 · Shift 跑 · Space 跳 · V 第一/三人称 · E 打卡/进教室/彩蛋 · F 个人小电驴 · G 光明顶烟花 · P 航拍 · M 大地图 · ESC 菜单</div>
+
+<div id="map-modal">
+  <div class="map-card">
+    <div class="map-left">
+      <div class="map-left-head">
+        <span class="map-left-title">广西民族大学相思湖学院 · 卫星与校园分布图</span>
+        <div class="map-left-actions">
+          <span class="map-left-tip">点击卫星图任意位置直接传送</span>
+          <button id="btn-map-switch" type="button">看官方校园分布图</button>
+        </div>
+      </div>
+      <canvas id="fullmap-canvas" width="900" height="516"></canvas>
+      <img id="official-map-img" src="data/photos/campus_map.jpg" alt="广西民族大学相思湖学院校园分布图">
+    </div>
+    <div class="map-right">
+      <div class="map-right-head">
+        <h3>校园 9 大实景打卡点</h3>
+        <button id="btn-close-map" type="button">关闭 (ESC)</button>
+      </div>
+      <div id="landmark-list"></div>
+    </div>
+  </div>
+</div>
+
+<div id="bike-scan-modal" style="display:none;position:fixed;inset:0;z-index:260;background:rgba(6,14,26,.68);backdrop-filter:blur(8px);align-items:center;justify-content:center">
+  <div style="width:min(380px,92vw);border-radius:18px;background:linear-gradient(155deg,#0d1b2d,#10253b);border:1px solid rgba(56,217,245,.42);box-shadow:0 24px 60px rgba(0,0,0,.55);padding:20px 22px;color:#eef6ff;text-align:center;font-family:inherit">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <span style="font-size:15px;font-weight:700;color:#5eead4">📱 校园共享电单车 · 扫码解锁</span>
+      <button id="btn-bike-scan-close" type="button" style="background:rgba(255,255,255,.1);border:none;color:#cbd5e1;border-radius:8px;padding:4px 9px;cursor:pointer;font-size:12px">取消 (ESC)</button>
+    </div>
+    <div id="bike-scan-title" style="font-size:17px;font-weight:700;color:#fff;margin-bottom:4px">一岭 · 相院薄荷青电驴</div>
+    <div id="bike-scan-sub" style="font-size:12px;color:#93c5fd;margin-bottom:14px">一岭宿舍区扫码停车点 · 编号 一岭-200</div>
+    <div style="position:relative;width:154px;height:154px;margin:0 auto 14px;border-radius:14px;background:#fff;padding:12px;box-sizing:border-box;box-shadow:0 0 24px rgba(45,212,191,.35);overflow:hidden">
+      <div style="width:100%;height:100%;background:
+        linear-gradient(90deg,#0f172a 24%,transparent 24%,transparent 76%,#0f172a 76%) 0 0/100% 24% no-repeat,
+        linear-gradient(90deg,#0f172a 24%,transparent 24%) 0 100%/100% 24% no-repeat,
+        repeating-conic-gradient(#0f172a 0% 25%,#fff 0% 50%) 50%/22px 22px;border-radius:4px"></div>
+      <div style="position:absolute;left:8px;right:8px;top:50%;height:3px;background:linear-gradient(90deg,transparent,#10b981,#34d399,#10b981,transparent);box-shadow:0 0 10px #10b981;animation:scanLineMove 1.8s ease-in-out infinite"></div>
+    </div>
+    <style>@keyframes scanLineMove{0%,100%{top:14%}50%{top:84%}}</style>
+    <div id="bike-scan-fee" style="font-size:13px;padding:9px 12px;border-radius:10px;background:rgba(15,35,58,.85);border:1px solid rgba(94,234,212,.28);margin-bottom:14px;line-height:1.5"></div>
+    <button id="btn-bike-scan-confirm" type="button" style="width:100%;padding:11px 16px;border:none;border-radius:12px;background:linear-gradient(90deg,#06b6d4,#10b981);color:#04201c;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 8px 20px rgba(16,185,129,.35)">确认扫码开锁</button>
+  </div>
+</div>
+
+<!-- 游戏内常驻作者署名与反馈角标 -->
+<div style="position:fixed;right:14px;bottom:34px;z-index:45;display:flex;align-items:center;gap:8px">
+  <button id="btn-feedback-badge" type="button" title="点击提交建议或校园实景素材" style="display:flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;border:1px solid rgba(56,189,248,.45);background:rgba(10,18,32,.72);backdrop-filter:blur(8px);color:#bae6fd;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35)">
+    <span>💬</span><span>反馈/投稿</span>
+  </button>
+  <button id="btn-author-badge" type="button" title="点击查看作者 @林铭泽 专属介绍" style="display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;border:1px solid rgba(251,191,36,.42);background:rgba(10,18,32,.72);backdrop-filter:blur(8px);color:#fde68a;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35)">
+    <span>✨</span><span>作者 @林铭泽</span>
+  </button>
+</div>
+
+<!-- 反馈与抖音素材投稿弹窗 -->
+<div id="feedback-modal" style="display:none;position:fixed;inset:0;z-index:285;background:rgba(5,10,20,.74);backdrop-filter:blur(10px);align-items:center;justify-content:center">
+  <div style="width:min(440px,92vw);border-radius:20px;background:linear-gradient(155deg,#0d1b2d,#11263e 55%,#16243a);border:1px solid rgba(56,189,248,.45);box-shadow:0 26px 70px rgba(0,0,0,.62);padding:24px 26px;color:#eef6ff;font-family:inherit;position:relative">
+    <button id="btn-feedback-close" type="button" style="position:absolute;top:14px;right:16px;background:rgba(255,255,255,.1);border:none;color:#cbd5e1;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:12px">关闭 (ESC)</button>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+      <div style="width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,#06b6d4,#ec4899);display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;box-shadow:0 6px 18px rgba(6,182,212,.38);flex-shrink:0">💬</div>
+      <div>
+        <div style="font-size:18px;font-weight:800;color:#7dd3fc">建议反馈 & 校园素材征集</div>
+        <div style="font-size:12px;color:#94a3b8;margin-top:2px">抖音（DY）评论区直通 · 作者 <b style="color:#fde68a">@林铭泽</b></div>
+      </div>
+    </div>
+    <div style="font-size:13.5px;line-height:1.8;color:#e0f2fe;background:rgba(8,18,34,.62);border:1px solid rgba(56,189,248,.25);border-radius:12px;padding:14px 15px;margin-bottom:14px">
+      💌 <b>相思湖学院 online</b> 仍在持续打磨升级中！<br>
+      如果你在游玩中发现了 Bug、有好玩的玩法点子，或者手上有校园实景照片与特色角落素材，欢迎移步 <b>抖音（DY）评论区</b> 留言或投稿 <b style="color:#fde68a">@林铭泽</b>。<br>
+      每一条认真留下的建议都会被看到，优质创意将第一时间采纳并陆续优化更新进游戏里，一起把云端相院越做越好 ✨
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;font-size:11.5px;color:#cbd5e1">
+      <span style="background:rgba(255,255,255,.07);border-radius:999px;padding:4px 10px">🐛 Bug / 穿模反馈</span>
+      <span style="background:rgba(255,255,255,.07);border-radius:999px;padding:4px 10px">💡 新玩法创意</span>
+      <span style="background:rgba(255,255,255,.07);border-radius:999px;padding:4px 10px">📸 相院实景素材</span>
+      <span style="background:rgba(255,255,255,.07);border-radius:999px;padding:4px 10px">🏛️ 建筑与彩蛋建议</span>
+    </div>
+    <div style="display:flex;gap:10px">
+      <button id="btn-copy-dy" type="button" style="flex:1;padding:10px 14px;border:none;border-radius:12px;background:linear-gradient(90deg,#06b6d4,#3b82f6);color:#fff;font-size:13px;font-weight:800;cursor:pointer">📋 复制作者名 @林铭泽</button>
+      <button id="btn-feedback-ok" type="button" style="padding:10px 16px;border:1px solid rgba(148,163,184,.35);border-radius:12px;background:rgba(255,255,255,.08);color:#e2e8f0;font-size:13px;font-weight:700;cursor:pointer">知道了</button>
+    </div>
+    <div id="feedback-copy-tip" style="margin-top:8px;font-size:12px;color:#34d399;text-align:center;min-height:16px"></div>
+  </div>
+</div>
+
+<!-- 作者 @林铭泽 专属介绍弹窗 -->
+<div id="author-modal" style="display:none;position:fixed;inset:0;z-index:280;background:rgba(5,10,20,.74);backdrop-filter:blur(10px);align-items:center;justify-content:center">
+  <div style="width:min(460px,92vw);border-radius:20px;background:linear-gradient(155deg,#0f1c30,#142740 55%,#182438);border:1px solid rgba(251,191,36,.45);box-shadow:0 26px 70px rgba(0,0,0,.62);padding:24px 26px;color:#eef6ff;font-family:inherit;position:relative">
+    <button id="btn-author-close" type="button" style="position:absolute;top:14px;right:16px;background:rgba(255,255,255,.1);border:none;color:#cbd5e1;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:12px">关闭 (ESC)</button>
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
+      <div style="width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,#f59e0b,#ec4899);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:#fff;box-shadow:0 6px 20px rgba(245,158,11,.4);flex-shrink:0">林</div>
+      <div>
+        <div style="font-size:19px;font-weight:800;color:#fde68a;letter-spacing:.5px">@林铭泽</div>
+        <div style="font-size:12px;color:#93c5fd;margin-top:2px">《相思湖学院 online》策划 · 3D 场景复刻与开发者</div>
+      </div>
+    </div>
+    <div style="font-size:13px;line-height:1.75;color:#dbeafe;background:rgba(8,16,30,.55);border:1px solid rgba(148,163,184,.2);border-radius:12px;padding:12px 14px;margin-bottom:14px">
+      👋 你好，欢迎来到我打造的 <b>广西民族大学相思湖学院 / 南宁数字科技学院</b> 3D 开放世界！<br>
+      这里用原生 WebGL2 一砖一瓦复刻了我们熟悉的校园记忆：<b>光明顶日落烟花、洋紫荆花径、一岭到四岭宿舍与扫码共享电驴、图书馆自习室、专业机房、阶梯教室、四大食堂、瑞幸/库迪咖啡、天猫校园超市与相思湖夜市小吃街</b>。<br>
+      无论你是在校同学、已经毕业的校友，还是路过的好奇玩家，希望这座云端相院能带给你一段温暖好玩的时光 ✨
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;color:#cbd5e1;margin-bottom:16px">
+      <div style="background:rgba(255,255,255,.05);border-radius:10px;padding:8px 10px">🏛️ <b style="color:#fff">48+ 实景建筑</b><br>真实海拔地形 + 5 大可进室内</div>
+      <div style="background:rgba(255,255,255,.05);border-radius:10px;padding:8px 10px">🛵 <b style="color:#fff">四岭扫码电驴</b><br>多视角骑行 + 摆渡车环游</div>
+      <div style="background:rgba(255,255,255,.05);border-radius:10px;padding:8px 10px">🎬 <b style="color:#fff">24 小时剧本</b><br>早八赶课到光明顶深夜烟花</div>
+      <div style="background:rgba(255,255,255,.05);border-radius:10px;padding:8px 10px">🥚 <b style="color:#fff">隐藏校园彩蛋</b><br>416 宿舍暗门 + 校园小橘猫</div>
+    </div>
+    <button id="btn-author-ok" type="button" style="width:100%;padding:10px 16px;border:none;border-radius:12px;background:linear-gradient(90deg,#f59e0b,#fbbf24);color:#1e1405;font-size:14px;font-weight:800;cursor:pointer">继续逛相院 ▸</button>
+  </div>
+</div>
+
+<div id="loading">
+  <div class="load-box">
+    <div class="load-title">相思湖学院 online</div>
+    <div id="loading-msg">正在启动 WebGL2 真实地形渲染器...</div>
+  </div>
+</div>
+
+<div id="err"></div>
+
+<script src="js/shaders.js?v=20261202za"></script>
+<script src="js/audio.js?v=20261202a"></script>
+<script src="js/terrain.js?v=20261202x"></script>
+<script src="js/signage.js?v=20261202y"></script>
+<script src="js/world.js?v=20261202z"></script>
+<script src="js/easter_dorm416.js?v=20261202a"></script>
+<script src="js/player.js?v=20261202q"></script>
+<script src="js/classrooms.js?v=20261202o"></script>
+<script src="js/gameplay.js?v=20261202r"></script>
+<script src="js/easter_eggs.js?v=20261202a"></script>
+<script src="js/mode_manager.js?v=20261202a"></script>
+<script src="js/ui.js?v=20261202a"></script>
+<script src="js/main.js?v=20261202z"></script>
+<script>
+(function(){
+  const modal = document.getElementById('author-modal');
+  const fbModal = document.getElementById('feedback-modal');
+  const copyTip = document.getElementById('feedback-copy-tip');
+  const openAuthor = () => {
+    if (!modal) return;
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (fbModal) fbModal.style.display = 'none';
+    modal.style.display = 'flex';
+  };
+  const closeAuthor = () => { if (modal) modal.style.display = 'none'; };
+  const openFeedback = () => {
+    if (!fbModal) return;
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (modal) modal.style.display = 'none';
+    if (copyTip) copyTip.textContent = '';
+    fbModal.style.display = 'flex';
+  };
+  const closeFeedback = () => { if (fbModal) fbModal.style.display = 'none'; };
+  ['btn-author-menu', 'btn-author-badge', 'pause-to-author'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', openAuthor);
+  });
+  ['btn-author-close', 'btn-author-ok'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', closeAuthor);
+  });
+  ['btn-feedback-menu', 'btn-feedback-badge', 'pause-to-feedback'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', openFeedback);
+  });
+  ['btn-feedback-close', 'btn-feedback-ok'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', closeFeedback);
+  });
+  const btnCopy = document.getElementById('btn-copy-dy');
+  if (btnCopy) {
+    btnCopy.addEventListener('click', () => {
+      const txt = '林铭泽';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).catch(() => {});
+      }
+      if (copyTip) copyTip.textContent = '✅ 已复制「林铭泽」，快去抖音评论区留言或投稿吧！';
+    });
+  }
+  if (modal) modal.addEventListener('click', e => { if (e.target === modal) closeAuthor(); });
+  if (fbModal) fbModal.addEventListener('click', e => { if (e.target === fbModal) closeFeedback(); });
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Escape') {
+      if (fbModal && fbModal.style.display === 'flex') { e.stopImmediatePropagation(); closeFeedback(); }
+      else if (modal && modal.style.display === 'flex') { e.stopImmediatePropagation(); closeAuthor(); }
+    }
+  }, true);
+})();
+</script>
+</body>
+</html>
