@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>相思湖学院 online · 广西民族大学相思湖学院开放世界</title>
+<title>数科院 online · 南宁数字科技学院开放世界</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e13; font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
@@ -299,7 +299,7 @@
 
   /* 左上角：今日任务面板 & 可折叠地标快捷栏 */
   #left-panels {
-    position: fixed; left: 14px; top: 186px; z-index: 20;
+    position: fixed; left: 14px; top: 218px; z-index: 20;
     display: flex; flex-direction: column; gap: 8px; width: 244px; user-select: none;
   }
   .glass-box {
@@ -447,6 +447,68 @@
     margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.06);
     text-align: left; font-size: 13px; line-height: 1.7;
   }
+
+  /* 高清无人机航拍专属 HUD 浮条（置于底部提示栏上方，任何分辨率均零遮挡！） */
+  #drone-hud {
+    position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 26;
+    display: none; flex-direction: column; align-items: center; gap: 6px;
+    background: rgba(8, 16, 28, 0.78); border: 1px solid rgba(167, 139, 250, 0.48);
+    backdrop-filter: blur(12px); border-radius: 14px; padding: 8px 14px;
+    color: #eef6ff; box-shadow: 0 12px 34px rgba(0,0,0,0.48); user-select: none;
+    max-width: min(760px, 94vw);
+  }
+  #drone-hud.show { display: flex; }
+  .dh-top { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+  .dh-badge { font-weight: 800; color: #c4b5fd; letter-spacing: 0.4px; }
+  #drone-stats { color: #93c5fd; font-variant-numeric: tabular-nums; }
+  .dh-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+  #drone-hud button {
+    background: rgba(255,255,255,0.08); color: #e2efff; border: 1px solid rgba(167,139,250,0.34);
+    border-radius: 8px; padding: 4px 9px; font-size: 11px; font-weight: 700; cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  #drone-hud button:hover, #drone-hud button.active {
+    background: rgba(139, 92, 246, 0.36); border-color: #c4b5fd; color: #ffffff;
+  }
+  #drone-hud button.exit-btn {
+    background: rgba(239, 68, 68, 0.22); border-color: rgba(248, 113, 113, 0.55); color: #fecaca;
+  }
+
+  /* 实验室快捷导览弹窗 */
+  .labs-grp-title {
+    margin: 12px 0 7px; font-size: 13px; font-weight: 800; color: #7ee3ff;
+    text-align: left; letter-spacing: 0.3px;
+  }
+  .labs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .lab-card-btn {
+    text-align: left; padding: 10px 12px; border-radius: 12px; cursor: pointer;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(125,211,252,0.28);
+    color: #eef6ff; transition: transform .12s, background .15s, border-color .15s;
+  }
+  .lab-card-btn:hover { background: rgba(56,189,248,0.20); border-color: rgba(125,211,252,0.68); transform: translateY(-1px); }
+  .lab-card-btn.active { background: rgba(16,185,129,0.24); border-color: #34d399; }
+  .lc-name { font-size: 13px; font-weight: 700; color: #ffffff; }
+  .lc-sub { margin-top: 3px; font-size: 11px; color: #9ec2e2; line-height: 1.4; }
+
+  /* 按 G 一键隐藏全部界面面板（纯净录屏/电影级航拍录制模式） */
+  body.ui-hidden #hud,
+  body.ui-hidden #topright,
+  body.ui-hidden #left-panels,
+  body.ui-hidden #drone-hud,
+  body.ui-hidden #hint,
+  body.ui-hidden #cross,
+  body.ui-hidden #labels,
+  body.ui-hidden #prompt,
+  body.ui-hidden #toast,
+  body.ui-hidden #bike-hud,
+  body.ui-hidden #story-topbar,
+  body.ui-hidden #read-bar-wrap,
+  body.ui-hidden #float-quotes,
+  body.ui-hidden #postcard,
+  body.ui-hidden #author-badge-bar,
+  body.ui-hidden #mob-root {
+    display: none !important;
+  }
 </style>
 </head>
 <body>
@@ -457,7 +519,7 @@
 
 <div id="hud">
   <div class="hud-title-row">
-    <span class="hud-title">相思湖学院 online</span>
+    <span class="hud-title">数科院 online</span>
     <span id="mode-badge" class="badge walk">🚶 校园漫步</span>
   </div>
   <div id="pos" class="hud-sub">--</div>
@@ -473,16 +535,34 @@
     <button type="button" data-time="1.0" data-rain="0">深夜</button>
     <button type="button" data-time="20.5" data-rain="1">雨夜</button>
     <button type="button" id="btn-rain">雨天</button>
-    <button type="button" id="btn-assam" style="background:rgba(217,119,6,.32);border-color:rgba(251,191,36,.6);color:#fde68a">🧋 阿萨姆</button>
+    <button type="button" id="btn-assam" style="display:none">🧋 阿萨姆</button>
     <button type="button" data-season="0" class="active">春</button>
     <button type="button" data-season="1">夏</button>
     <button type="button" data-season="2">秋</button>
     <button type="button" data-season="3">冬</button>
+    <button type="button" id="btn-labs" style="background:rgba(14,165,233,.22);border-color:rgba(56,189,248,.52);color:#bae6fd">🔬 实验室</button>
     <button type="button" id="btn-bike">小电驴</button>
     <button type="button" id="btn-bus">摆渡车</button>
-    <button type="button" id="btn-gmd">光明顶</button>
+    <button type="button" id="btn-gmd">青春记忆馆</button>
     <button type="button" id="btn-drone">航拍</button>
     <button type="button" id="btn-mute">音效</button>
+  </div>
+</div>
+
+<!-- 高清无人机航拍专属控制栏（航拍模式自动浮现） -->
+<div id="drone-hud">
+  <div class="dh-top">
+    <span class="dh-badge">🛸 HD 无人机航拍</span>
+    <span id="drone-stats">海拔 --m · 距地 --m · 焦段 60°</span>
+  </div>
+  <div class="dh-row">
+    <button type="button" data-drone-preset="0">1 全景鸟瞰</button>
+    <button type="button" data-drone-preset="1">2 山脊蓄水塘</button>
+    <button type="button" data-drone-preset="2">3 中轴图书馆</button>
+    <button type="button" data-drone-preset="3">4 青春记忆馆</button>
+    <button type="button" data-drone-preset="4">5 田径场球场</button>
+    <button type="button" id="btn-drone-orbit">🎥 环绕巡航</button>
+    <button type="button" id="btn-drone-exit" class="exit-btn">返航 (P)</button>
   </div>
 </div>
 
@@ -581,12 +661,12 @@
   <div class="story-sub-tip">按 [Space] 或点击此处继续 ▸</div>
 </div>
 
-<!-- 开局模式二选一主菜单（3D 光明顶环绕实景为背景） -->
+<!-- 开局模式二选一主菜单（3D 青春记忆馆环绕实景为背景） -->
 <div id="start-menu" class="show">
   <div class="menu-card">
-    <div class="menu-badge">广西民族大学相思湖学院 · 南宁数字科技学院 · WebGL2 开放世界</div>
-    <h1 class="menu-title">相思湖学院 online</h1>
-    <p class="menu-sub">紫荆花开 · 3D 校园漫游 · 实景机房与教室 · 光明顶全景日落与烟花</p>
+    <div class="menu-badge">南宁数字科技学院 · WebGL2 开放世界</div>
+    <h1 class="menu-title">数科院 online</h1>
+    <p class="menu-sub">紫荆花开 · 3D 校园漫游 · 8大实景实验室与机房 · 青春记忆馆日落与烟花</p>
     <div class="gender-row">
       <span>选择角色形象：</span>
       <button type="button" data-gender="female" class="active">👧 女生（学院马甲）</button>
@@ -595,17 +675,17 @@
     <div class="mode-grid">
       <button id="btn-mode-free" class="mode-btn" type="button">
         <div class="mode-btn-title">🌍 自由探索模式</div>
-        <div class="mode-btn-desc">随时传送地标 · 自由刷学分 · 进机房/大教室/小教室 · 寻找隐藏彩蛋</div>
+        <div class="mode-btn-desc">随时传送地标 · 逛8大专业实验室与机房/教室 · 高清无人机航拍 · 隐藏彩蛋</div>
         <div class="mode-btn-tag">进入自由校园 ▸</div>
       </button>
       <button id="btn-mode-story" class="mode-btn story" type="button">
-        <div class="mode-btn-title">🎬 剧本模式：早八与光明顶的 24 小时</div>
+        <div class="mode-btn-title">🎬 剧本模式：早八与青春记忆馆的 24 小时</div>
         <div class="mode-btn-desc">4 幕沉浸剧情 · 清晨到深夜昼夜流转 · 终章光明顶 3D 烟花与校园报告</div>
         <div class="mode-btn-tag">开启 24 小时剧本 ▸</div>
       </button>
     </div>
     <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:#cbd5e1">
-      <span>✨ 本作品由 <b style="color:#fde68a">@林铭泽</b> 独立策划与制作 · 献给每一位相思湖学院的同学</span>
+      <span>✨ 本作品由 <b style="color:#fde68a">@林铭泽</b> 独立策划与制作 · 献给每一位南宁数字科技学院的同学</span>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button id="btn-feedback-menu" type="button" style="background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.48);color:#bae6fd;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer">💬 反馈与素材投稿</button>
         <button id="btn-author-menu" type="button" style="background:rgba(251,191,36,.16);border:1px solid rgba(251,191,36,.45);color:#fde68a;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer">👤 作者专属介绍</button>
@@ -631,7 +711,7 @@
       <button id="pause-to-feedback" type="button">💬 建议反馈 / 抖音素材投稿</button>
       <button id="pause-to-menu" type="button">返回主菜单</button>
     </div>
-    <div style="margin-top:10px;font-size:11px;color:#94a3b8">✨ 出品制作：@林铭泽 · 相思湖学院 online</div>
+    <div style="margin-top:10px;font-size:11px;color:#94a3b8">✨ 出品制作：@林铭泽 · 数科院 online</div>
   </div>
 </div>
 
@@ -639,7 +719,7 @@
 <div id="story-report" class="center-modal">
   <div class="cm-card">
     <h3>🎆 今日校园报告 · 圆满收官</h3>
-    <p>早八与光明顶的 24 小时已落下帷幕</p>
+    <p>早八与青春记忆馆的 24 小时已落下帷幕</p>
     <div class="rep-stat">
       <div>⏱️ 总用时：<b id="rep-time">--</b></div>
       <div>🎓 剧本获得学分：<b id="rep-credits">--</b></div>
@@ -729,27 +809,27 @@
     <div class="dash-pod">
       <div id="bike-spd" class="dash-spd">0</div>
       <div class="dash-unit">KM/H</div>
-      <div id="bike-name" class="dash-name">相院薄荷青电驴</div>
+      <div id="bike-name" class="dash-name">数科院薄荷青电驴</div>
     </div>
   </div>
 </div>
 
 <div id="prompt"></div>
 <div id="toast"></div>
-<div id="hint">WASD 走 · Shift 跑 · Space 跳 · V 第一/三人称 · E 打卡/进教室/彩蛋 · F 个人小电驴 · G 光明顶烟花 · P 航拍 · M 大地图 · ESC 菜单</div>
+<div id="hint">WASD 走 · Shift 跑 · Space 跳 · V 视角 · E 互动/进实验室 · L 实验室 · P 航拍 · G 隐藏界面(录制) · M 大地图</div>
 
 <div id="map-modal">
   <div class="map-card">
     <div class="map-left">
       <div class="map-left-head">
-        <span class="map-left-title">广西民族大学相思湖学院 · 卫星与校园分布图</span>
+        <span class="map-left-title">南宁数字科技学院 · 卫星与校园分布图</span>
         <div class="map-left-actions">
           <span class="map-left-tip">点击卫星图任意位置直接传送</span>
           <button id="btn-map-switch" type="button">看官方校园分布图</button>
         </div>
       </div>
       <canvas id="fullmap-canvas" width="900" height="516"></canvas>
-      <img id="official-map-img" src="data/photos/campus_map.jpg" alt="广西民族大学相思湖学院校园分布图">
+      <img id="official-map-img" src="data/photos/campus_map.jpg" alt="南宁数字科技学院校园分布图">
     </div>
     <div class="map-right">
       <div class="map-right-head">
@@ -767,7 +847,7 @@
       <span style="font-size:15px;font-weight:700;color:#5eead4">📱 校园共享电单车 · 扫码解锁</span>
       <button id="btn-bike-scan-close" type="button" style="background:rgba(255,255,255,.1);border:none;color:#cbd5e1;border-radius:8px;padding:4px 9px;cursor:pointer;font-size:12px">取消 (ESC)</button>
     </div>
-    <div id="bike-scan-title" style="font-size:17px;font-weight:700;color:#fff;margin-bottom:4px">一岭 · 相院薄荷青电驴</div>
+    <div id="bike-scan-title" style="font-size:17px;font-weight:700;color:#fff;margin-bottom:4px">一岭 · 数科院薄荷青电驴</div>
     <div id="bike-scan-sub" style="font-size:12px;color:#93c5fd;margin-bottom:14px">一岭宿舍区扫码停车点 · 编号 一岭-200</div>
     <div style="position:relative;width:154px;height:154px;margin:0 auto 14px;border-radius:14px;background:#fff;padding:12px;box-sizing:border-box;box-shadow:0 0 24px rgba(45,212,191,.35);overflow:hidden">
       <div style="width:100%;height:100%;background:
@@ -783,7 +863,7 @@
 </div>
 
 <!-- 游戏内常驻作者署名与反馈角标 -->
-<div style="position:fixed;right:14px;bottom:34px;z-index:45;display:flex;align-items:center;gap:8px">
+<div id="author-badge-bar" style="position:fixed;right:14px;bottom:34px;z-index:45;display:flex;align-items:center;gap:8px">
   <button id="btn-feedback-badge" type="button" title="点击提交建议或校园实景素材" style="display:flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;border:1px solid rgba(56,189,248,.45);background:rgba(10,18,32,.72);backdrop-filter:blur(8px);color:#bae6fd;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35)">
     <span>💬</span><span>反馈/投稿</span>
   </button>
@@ -804,14 +884,14 @@
       </div>
     </div>
     <div style="font-size:13.5px;line-height:1.8;color:#e0f2fe;background:rgba(8,18,34,.62);border:1px solid rgba(56,189,248,.25);border-radius:12px;padding:14px 15px;margin-bottom:14px">
-      💌 <b>相思湖学院 online</b> 仍在持续打磨升级中！<br>
+      💌 <b>数科院 online</b> 仍在持续打磨升级中！<br>
       如果你在游玩中发现了 Bug、有好玩的玩法点子，或者手上有校园实景照片与特色角落素材，欢迎移步 <b>抖音（DY）评论区</b> 留言或投稿 <b style="color:#fde68a">@林铭泽</b>。<br>
-      每一条认真留下的建议都会被看到，优质创意将第一时间采纳并陆续优化更新进游戏里，一起把云端相院越做越好 ✨
+      每一条认真留下的建议都会被看到，优质创意将第一时间采纳并陆续优化更新进游戏里，一起把云端数科院越做越好 ✨
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;font-size:11.5px;color:#cbd5e1">
       <span style="background:rgba(255,255,255,.07);border-radius:999px;padding:4px 10px">🐛 Bug / 穿模反馈</span>
       <span style="background:rgba(255,255,255,.07);border-radius:999px;padding:4px 10px">💡 新玩法创意</span>
-      <span style="background:rgba(255,255,255,.07);border-radius:999px;padding:4px 10px">📸 相院实景素材</span>
+      <span style="background:rgba(255,255,255,.07);border-radius:999px;padding:4px 10px">📸 数科院实景素材</span>
       <span style="background:rgba(255,255,255,.07);border-radius:999px;padding:4px 10px">🏛️ 建筑与彩蛋建议</span>
     </div>
     <div style="display:flex;gap:10px">
@@ -830,47 +910,57 @@
       <div style="width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,#f59e0b,#ec4899);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:#fff;box-shadow:0 6px 20px rgba(245,158,11,.4);flex-shrink:0">林</div>
       <div>
         <div style="font-size:19px;font-weight:800;color:#fde68a;letter-spacing:.5px">@林铭泽</div>
-        <div style="font-size:12px;color:#93c5fd;margin-top:2px">《相思湖学院 online》策划 · 3D 场景复刻与开发者</div>
+        <div style="font-size:12px;color:#93c5fd;margin-top:2px">《数科院 online》策划 · 3D 场景复刻与开发者</div>
       </div>
     </div>
     <div style="font-size:13px;line-height:1.75;color:#dbeafe;background:rgba(8,16,30,.55);border:1px solid rgba(148,163,184,.2);border-radius:12px;padding:12px 14px;margin-bottom:14px">
-      👋 你好，欢迎来到我打造的 <b>广西民族大学相思湖学院 / 南宁数字科技学院</b> 3D 开放世界！<br>
-      这里用原生 WebGL2 一砖一瓦复刻了我们熟悉的校园记忆：<b>光明顶日落烟花、洋紫荆花径、一岭到四岭宿舍与扫码共享电驴、图书馆自习室、专业机房、阶梯教室、四大食堂、瑞幸/库迪咖啡、天猫校园超市与相思湖夜市小吃街</b>。<br>
-      无论你是在校同学、已经毕业的校友，还是路过的好奇玩家，希望这座云端相院能带给你一段温暖好玩的时光 ✨
+      👋 你好，欢迎来到我打造的 <b>南宁数字科技学院</b> 3D 开放世界！<br>
+      这里用原生 WebGL2 一砖一瓦复刻了我们熟悉的校园记忆：<b>光明顶青春记忆馆日落烟花、洋紫荆花径、一岭到四岭宿舍与扫码共享电驴、图书馆自习室、综合楼与六教8大实景实验室、阶梯教室、四大食堂、瑞幸/库迪咖啡、天猫校园超市与夜市小吃街</b>。<br>
+      无论你是在校同学、已经毕业的校友，还是路过的好奇玩家，希望这座云端数科院能带给你一段温暖好玩的时光 ✨
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;color:#cbd5e1;margin-bottom:16px">
-      <div style="background:rgba(255,255,255,.05);border-radius:10px;padding:8px 10px">🏛️ <b style="color:#fff">48+ 实景建筑</b><br>真实海拔地形 + 5 大可进室内</div>
+      <div style="background:rgba(255,255,255,.05);border-radius:10px;padding:8px 10px">🏛️ <b style="color:#fff">48+ 实景建筑</b><br>真实海拔地形 + 12 大可进室内</div>
       <div style="background:rgba(255,255,255,.05);border-radius:10px;padding:8px 10px">🛵 <b style="color:#fff">四岭扫码电驴</b><br>多视角骑行 + 摆渡车环游</div>
-      <div style="background:rgba(255,255,255,.05);border-radius:10px;padding:8px 10px">🎬 <b style="color:#fff">24 小时剧本</b><br>早八赶课到光明顶深夜烟花</div>
+      <div style="background:rgba(255,255,255,.05);border-radius:10px;padding:8px 10px">🎬 <b style="color:#fff">24 小时剧本</b><br>早八赶课到青春记忆馆烟花</div>
       <div style="background:rgba(255,255,255,.05);border-radius:10px;padding:8px 10px">🥚 <b style="color:#fff">隐藏校园彩蛋</b><br>416 宿舍暗门 + 校园小橘猫</div>
     </div>
-    <button id="btn-author-ok" type="button" style="width:100%;padding:10px 16px;border:none;border-radius:12px;background:linear-gradient(90deg,#f59e0b,#fbbf24);color:#1e1405;font-size:14px;font-weight:800;cursor:pointer">继续逛相院 ▸</button>
+    <button id="btn-author-ok" type="button" style="width:100%;padding:10px 16px;border:none;border-radius:12px;background:linear-gradient(90deg,#f59e0b,#fbbf24);color:#1e1405;font-size:14px;font-weight:800;cursor:pointer">继续逛数科院 ▸</button>
+  </div>
+</div>
+
+<!-- 8 大实景实验室一键导览与切换弹窗（综合楼吉美 4 间 + 实验楼六教吉芯 4 间） -->
+<div id="labs-modal" style="display:none;position:fixed;inset:0;z-index:275;background:rgba(5,10,20,.74);backdrop-filter:blur(10px);align-items:center;justify-content:center">
+  <div style="width:min(640px,94vw);max-height:86vh;overflow-y:auto;border-radius:20px;background:linear-gradient(155deg,#0c1a2e,#10243d 55%,#132036);border:1px solid rgba(56,189,248,.48);box-shadow:0 26px 70px rgba(0,0,0,.64);padding:22px 24px;color:#eef6ff;font-family:inherit;position:relative">
+    <button id="btn-labs-close" type="button" style="position:absolute;top:14px;right:16px;background:rgba(255,255,255,.1);border:none;color:#cbd5e1;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:12px">关闭 (ESC / L)</button>
+    <div style="font-size:18px;font-weight:800;color:#7dd3fc">🔬 南宁数字科技学院 · 实景实验室导览</div>
+    <div style="font-size:12px;color:#94a3b8;margin-top:4px">综合楼（吉美）与实验楼六教（吉芯）共开放 8 间实景 3D 实验室，点击立即步入体验</div>
+    <div id="labs-modal-body" style="margin-top:10px"></div>
   </div>
 </div>
 
 <div id="loading">
   <div class="load-box">
-    <div class="load-title">相思湖学院 online</div>
+    <div class="load-title">数科院 online</div>
     <div id="loading-msg">正在启动 WebGL2 真实地形渲染器...</div>
   </div>
 </div>
 
 <div id="err"></div>
 
-<script src="js/shaders.js?v=20261202za"></script>
+<script src="js/shaders.js?v=20261204a"></script>
 <script src="js/audio.js?v=20261203g"></script>
 <script src="js/terrain.js?v=20261202x"></script>
-<script src="js/signage.js?v=20261202y"></script>
-<script src="js/world.js?v=20261203g"></script>
-<script src="js/easter_dorm416.js?v=20261202a"></script>
+<script src="js/signage.js?v=20261204a"></script>
+<script src="js/world.js?v=20261204d"></script>
+<script src="js/easter_dorm416.js?v=20261204a"></script>
 <script src="js/easter_timecapsule.js?v=20261203g"></script>
-<script src="js/player.js?v=20261203a"></script>
-<script src="js/classrooms.js?v=20261202o"></script>
-<script src="js/gameplay.js?v=20261202r"></script>
-<script src="js/easter_eggs.js?v=20261202a"></script>
-<script src="js/mode_manager.js?v=20261202a"></script>
-<script src="js/ui.js?v=20261202a"></script>
-<script src="js/main.js?v=20261203g"></script>
+<script src="js/player.js?v=20261204b"></script>
+<script src="js/classrooms.js?v=20261204b"></script>
+<script src="js/gameplay.js?v=20261204a"></script>
+<script src="js/easter_eggs.js?v=20261204a"></script>
+<script src="js/mode_manager.js?v=20261204a"></script>
+<script src="js/ui.js?v=20261204c"></script>
+<script src="js/main.js?v=20261204c"></script>
 <script>
 (function(){
   const modal = document.getElementById('author-modal');
