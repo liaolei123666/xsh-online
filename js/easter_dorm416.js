@@ -819,7 +819,7 @@ window.XSH.createDorm416EasterEgg = function (gl, scene, terrain, signage, world
       return {
         type: 'easter',
         prompt: '按 [E] 查看作者 ljl 的床位 💻',
-        msg: '💻 这里是作者 ljl 的床位！相思湖学院 online 就是在这张书桌上敲出来的 ✨'
+        msg: '💻 这里是作者 ljl 的床位！数科院 online 就是在这张书桌上敲出来的 ✨'
       };
     }
     // 41#-42# 像素画廊互动（走近任意画作或预留画位按 E）

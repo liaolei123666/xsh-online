@@ -27,19 +27,19 @@ window.XSH.createGameplay = function (world, player, audio, ui, hooks) {
   const cottiShop = world.colliders.find(b => b.name === '库迪咖啡(二食堂)') || { cx: -18.5, cz: 103.8 };
 
   const TELEPORT_LANDMARKS = [
-    { id: 'guangmingding', name: '★ 光明顶', sub: '制高点 · 全景打卡', x: gmdX, z: gmdZ, lookX: world.gmd.x, lookZ: world.gmd.z, highlight: true },
+    { id: 'guangmingding', name: '★ 光明顶 · 青春记忆馆', sub: '制高点 · 青春记忆馆打卡', x: gmdX, z: gmdZ, lookX: world.gmd.x, lookZ: world.gmd.z, highlight: true },
+    { id: 'jimei', name: '🔬 吉美 · 综合楼（4实验室）', sub: '超算/VR动捕/语言/人机交互', x: -346.0, z: 22.0, lookX: -357.0, lookZ: -22.0 },
+    { id: 'jixin', name: '🧪 吉芯 · 六教（4实验室）', sub: '机房/智驾仿真/工业机器人/碳中和', x: -156.0, z: -22.0, lookX: -163.8, lookZ: -3.0 },
     { id: 'snack_street', name: '🍢 相思湖小吃街', sub: '夜市美食 · 打卡任务', x: snArchX, z: snArchZ, lookX: snLookX, lookZ: snLookZ },
     { id: 'tmall_shop', name: '🛒 天猫校园超市', sub: '校园补给 · 货架售卖', x: tmallYiling.cx - 4.2, z: tmallYiling.cz - 7.8, lookX: tmallYiling.cx, lookZ: tmallYiling.cz },
     { id: 'luckin_coffee', name: '☕ 图书馆瑞幸咖啡', sub: '后门咖啡 · 生椰拿铁', x: luckinShop.cx + 3.2, z: luckinShop.cz + 5.8, lookX: luckinShop.cx, lookZ: luckinShop.cz },
     { id: 'cotti_coffee', name: '☕ 二食堂库迪咖啡', sub: '侧门门面 · 8.8元咖啡', x: cottiShop.cx + 7.2, z: cottiShop.cz - 1.6, lookX: cottiShop.cx, lookZ: cottiShop.cz },
     { id: 'jixian', name: '吉贤 2教 · 大教室', sub: '早八点 / 101阶梯教室', x: 72.23, z: -282.84, lookX: 64.93, lookZ: -278.69 },
     { id: 'jizhi', name: '吉智 3教 · 小教室', sub: '202智慧多媒体教室', x: 106.24, z: -299.88, lookX: 117.28, lookZ: -306.10 },
-    { id: 'jixin', name: '吉芯 6号实验楼 · 机房', sub: '专业课电脑机房', x: -154.5, z: -17.0, lookX: -163.8, lookZ: -3.0 },
     { id: 'library', name: '吉星 · 图书馆', sub: '自习打卡点', x: libLm.x, z: libLm.z, lookX: libLm.bx, lookZ: libLm.bz },
-    { id: 'stadium', name: '相思湖田径场', sub: '运动补给点', x: stadLm.x, z: stadLm.z, lookX: stadLm.bx, lookZ: stadLm.bz },
+    { id: 'stadium', name: '数科院田径场', sub: '运动补给点', x: stadLm.x, z: stadLm.z, lookX: stadLm.bx, lookZ: stadLm.bz },
     { id: 'canteen1', name: '1号食堂', sub: '干饭补给点', x: cantLm.x, z: cantLm.z, lookX: cantLm.bx, lookZ: cantLm.bz },
-    { id: 'gate', name: '一号校门', sub: '早八出发起点', x: 36.75, z: -359.83, lookX: 72.23, lookZ: -282.84 },
-    { id: 'jimei', name: '吉美 · 综合楼', sub: '心形紫荆大道', x: jimeiLm.x, z: jimeiLm.z, lookX: jimeiLm.bx, lookZ: jimeiLm.bz }
+    { id: 'gate', name: '一号校门', sub: '南宁数字科技学院正门', x: 36.75, z: -359.83, lookX: 72.23, lookZ: -282.84 }
   ];
 
   // 相思湖小吃街 7 大可交互实景美食摊位（按 E 品尝打卡 + 饱腹移速 Buff！）
@@ -297,7 +297,7 @@ window.XSH.createGameplay = function (world, player, audio, ui, hooks) {
       return false;
     }
     launchFirework(world.gmd.x, world.gmd.z, 3);
-    ui.showToast('🎆 光明顶烟花盛放！照亮相思湖夜空！', 2.4);
+    ui.showToast('🎆 青春记忆馆烟花盛放！照亮南宁数字科技学院夜空！', 2.4);
     return true;
   }
 
@@ -570,7 +570,7 @@ window.XSH.createGameplay = function (world, player, audio, ui, hooks) {
         audio.playCheckin(false);
       } else {
         audio.playEasterEgg();
-        ui.showToast('🎁 盲盒开出神秘纸条：“听说光明顶礼堂背后和西山六角凉亭藏着神秘彩蛋哦！”', 4.0);
+        ui.showToast('🎁 盲盒开出神秘纸条：“听说光明顶青春记忆馆背后和西山六角凉亭藏着神秘彩蛋哦！”', 4.0);
       }
       saveState();
       renderUI();
@@ -661,7 +661,7 @@ window.XSH.createGameplay = function (world, player, audio, ui, hooks) {
         state.snackQuestDone = true;
         setTimeout(() => {
           audio.playCheckin(true);
-          addCredits(4, '完成【相思湖夜市美食打卡】！获封「🍢 相院干饭王」');
+          addCredits(4, '完成【夜市美食打卡】！获封「🍢 数科院干饭王」');
         }, 700);
       } else if (isNew) {
         saveState();
@@ -918,7 +918,7 @@ window.XSH.createGameplay = function (world, player, audio, ui, hooks) {
     const snackStat = document.getElementById('quest-snack-stat');
     if (snackStat) {
       snackStat.textContent = state.snackQuestDone
-        ? '✅ 已获封相院干饭王 (+4学分)'
+        ? '✅ 已获封数科院干饭王 (+4学分)'
         : '已品尝 ' + Math.min(3, snackCount) + '/3 家摊位 · 奖励 +4学分';
     }
     const tmCount = (state.tmallBought.coffee ? 1 : 0) + (state.tmallBought.noodle ? 1 : 0);

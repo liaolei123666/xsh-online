@@ -82,6 +82,8 @@ window.XSH.SHADERS = {
   uniform float uNight;
   uniform float uLateNight; // 1.0 = 凌晨 00:00~05:30 全校熄灯，仅路灯与部分熬夜宿舍亮灯！
   uniform float uRain;
+  uniform float uAssam;
+  uniform float uDrone;
   uniform float uTime;
   uniform vec4 uSeasonW; // (春, 夏, 秋, 冬)
   uniform vec3 uCam;
@@ -244,16 +246,18 @@ window.XSH.SHADERS = {
         roughness = mix(roughness, 0.12, wetShine);
         vec3 reflCol = mix(uSkyAmb * 1.15, vec3(0.42, 0.34, 0.22), uNight * 0.55);
         g = mix(g, g * 0.65 + reflCol * (0.42 + 0.12 * rip * microF), wetShine * 0.42);
-        // 阿萨姆黄泥山雨天效果：陡坡黄泥外露 + 顺坡流淌的焦糖色“阿萨姆奶茶”泥浆流痕！
-        float mudFlow = fbm2(vec2(vWorld.x * 0.14 + vWorld.z * 0.14, vWorld.y * 0.55 + uTime * 1.8));
-        float mudStreak = smoothstep(0.32, 0.72, mudFlow);
-        float slopeMud = clamp((steep * 1.35 + (1.0 - grassMask) * 0.35) * uRain * (0.55 + 0.45 * mudStreak), 0.0, 0.90);
-        vec3 assamMud = mix(vec3(0.54, 0.31, 0.11), vec3(0.78, 0.50, 0.20), mudStreak);
-        float mudFoam = smoothstep(0.70, 0.88, fbm2(vec2(vWorld.x * 0.35, vWorld.y * 1.1 + uTime * 3.2))) * steep * uRain;
-        assamMud = mix(assamMud, vec3(0.91, 0.80, 0.62), mudFoam * 0.55);
-        g = mix(g, assamMud, slopeMud * 0.78);
-        specBoost = max(specBoost, slopeMud * 0.72);
-        roughness = mix(roughness, 0.14, slopeMud * 0.85);
+        // 阿萨姆黄泥山雨天效果（仅在 uAssam > 0.05 时启用，正常雨天保持清透湿润地面！）
+        if (uAssam > 0.05) {
+          float mudFlow = fbm2(vec2(vWorld.x * 0.14 + vWorld.z * 0.14, vWorld.y * 0.55 + uTime * 1.8));
+          float mudStreak = smoothstep(0.32, 0.72, mudFlow);
+          float slopeMud = clamp((steep * 1.35 + (1.0 - grassMask) * 0.35) * uRain * uAssam * (0.55 + 0.45 * mudStreak), 0.0, 0.90);
+          vec3 assamMud = mix(vec3(0.54, 0.31, 0.11), vec3(0.78, 0.50, 0.20), mudStreak);
+          float mudFoam = smoothstep(0.70, 0.88, fbm2(vec2(vWorld.x * 0.35, vWorld.y * 1.1 + uTime * 3.2))) * steep * uRain * uAssam;
+          assamMud = mix(assamMud, vec3(0.91, 0.80, 0.62), mudFoam * 0.55);
+          g = mix(g, assamMud, slopeMud * 0.78);
+          specBoost = max(specBoost, slopeMud * 0.72);
+          roughness = mix(roughness, 0.14, slopeMud * 0.85);
+        }
       }
 
       float gLum = dot(g, vec3(0.299, 0.587, 0.114));
@@ -309,13 +313,13 @@ window.XSH.SHADERS = {
         // 路口淡黄/白减速带或边线微提示
         float edgeW = smoothstep(0.42, 0.44, abs(vWall.y)) * (1.0 - smoothstep(0.46, 0.48, abs(vWall.y)));
         base = mix(base, vec3(0.88, 0.88, 0.84), edgeW * 0.45);
-        if (uRain > 0.05) {
+        if (uAssam > 0.05 && uRain > 0.05) {
           float roadSlope = smoothstep(0.01, 0.12, 1.0 - n.y);
           float rFlow = fbm2(vec2(vWall.y * 3.2, vWall.x * 0.16 + uTime * 2.8));
           float rRip = sin(length(fract(vWorld.xz * 0.72) - 0.5) * 30.0 - uTime * 8.5) * 0.5 + 0.5;
-          float mudAmt = clamp(uRain * (0.76 + 0.20 * roadSlope) * (0.78 + 0.22 * rFlow), 0.0, 0.96);
+          float mudAmt = clamp(uRain * uAssam * (0.76 + 0.20 * roadSlope) * (0.78 + 0.22 * rFlow), 0.0, 0.96);
           vec3 assamRoad = mix(vec3(0.56, 0.32, 0.11), vec3(0.82, 0.55, 0.24), clamp(rFlow * 0.85 + rRip * 0.22, 0.0, 1.0));
-          float rFoam = smoothstep(0.64, 0.84, vnoise(vec2(vWall.y * 8.0, vWall.x * 0.5 + uTime * 4.2))) * uRain;
+          float rFoam = smoothstep(0.64, 0.84, vnoise(vec2(vWall.y * 8.0, vWall.x * 0.5 + uTime * 4.2))) * uRain * uAssam;
           assamRoad = mix(assamRoad, vec3(0.94, 0.84, 0.68), rFoam * 0.58);
           base = mix(base, assamRoad, mudAmt);
         }
@@ -337,13 +341,13 @@ window.XSH.SHADERS = {
         float zebraStripe = step(0.45, fract(vWall.y * 10.0)) * (1.0 - smoothstep(0.36, 0.40, absY));
         float mark = clamp(edgeLine * 0.85 + centerDash * 0.9 + zebraZone * zebraStripe * 0.92, 0.0, 1.0);
         base = mix(base, vec3(0.92, 0.93, 0.90), mark);
-        if (uRain > 0.05) {
-          // 沥青主干道全线被黄泥阿萨姆淹没（焦糖奶茶色积水 + 雨滴涟漪 + 翻滚泥沫！）
+        if (uAssam > 0.05 && uRain > 0.05) {
+          // 沥青主干道阿萨姆泥浆效果（仅在 uAssam 启用时生效）
           float aFlow = fbm2(vec2(vWall.y * 3.0, vWall.x * 0.14 + uTime * 2.4));
           float aRip = sin(length(fract(vWorld.xz * 0.68) - 0.5) * 28.0 - uTime * 8.2) * 0.5 + 0.5;
-          float aFlood = clamp(uRain * (0.74 + 0.22 * aFlow), 0.0, 0.94);
+          float aFlood = clamp(uRain * uAssam * (0.74 + 0.22 * aFlow), 0.0, 0.94);
           vec3 assamAsp = mix(vec3(0.54, 0.31, 0.10), vec3(0.80, 0.53, 0.22), clamp(aFlow * 0.82 + aRip * 0.24, 0.0, 1.0));
-          float aFoam = smoothstep(0.66, 0.85, vnoise(vec2(vWall.y * 7.5, vWall.x * 0.45 + uTime * 3.8))) * uRain;
+          float aFoam = smoothstep(0.66, 0.85, vnoise(vec2(vWall.y * 7.5, vWall.x * 0.45 + uTime * 3.8))) * uRain * uAssam;
           assamAsp = mix(assamAsp, vec3(0.94, 0.84, 0.68), aFoam * 0.52);
           base = mix(base, assamAsp, aFlood);
         }
@@ -364,10 +368,10 @@ window.XSH.SHADERS = {
         float varC = 0.91 + 0.18 * hash21(tid);
         float stoneG = 0.94 + 0.12 * vnoise(vWorld.xz * 8.0) * micro;
         base = base * varC * stoneG * (1.0 - clamp(seam, 0.0, 1.0) * 0.22);
-        if (uRain > 0.05) {
+        if (uAssam > 0.05 && uRain > 0.05) {
           float pFlow = fbm2(vWorld.xz * 0.12 + vec2(uTime * 0.45, -uTime * 0.55));
           float pRip = sin(length(fract(vWorld.xz * 0.75) - 0.5) * 26.0 - uTime * 7.8) * 0.5 + 0.5;
-          float pFlood = clamp(uRain * (0.58 + 0.30 * pFlow), 0.0, 0.86);
+          float pFlood = clamp(uRain * uAssam * (0.58 + 0.30 * pFlow), 0.0, 0.86);
           vec3 assamPlaza = mix(vec3(0.58, 0.35, 0.13), vec3(0.82, 0.56, 0.26), clamp(pFlow * 0.8 + pRip * 0.22, 0.0, 1.0));
           base = mix(base, assamPlaza, pFlood);
         }
@@ -642,11 +646,16 @@ window.XSH.SHADERS = {
     lit *= uExposure;
 
     lit = lit / (lit + vec3(0.84)) * 1.74;
+    // 无人机高清航拍通透色彩微调（略提鲜明度与高空清晰层次，还原 8K 实拍航拍通透感！）
+    if (uDrone > 0.5) {
+      float dlum = dot(lit, vec3(0.299, 0.587, 0.114));
+      lit = mix(vec3(dlum), lit, 1.09);
+    }
 
     float f = clamp((dist - uFogNear) / max(1.0, uFogFar - uFogNear), 0.0, 1.0);
     f = f * f * (3.0 - 2.0 * f);
     float hFade = exp(-max(0.0, vWorld.y + 30.0) * 0.008);
-    float fogAmt = clamp(f * (0.75 + 0.18 * hFade), 0.0, 0.93);
+    float fogAmt = clamp(f * (0.75 + 0.18 * hFade) * mix(1.0, 0.72, uDrone), 0.0, 0.93);
 
     float sunView = pow(max(dot(-V, uLight), 0.0), 4.5) * (1.0 - uNight);
     vec3 fogC = mix(uFogCol, uSunCol * 0.95 + vec3(0.18, 0.08, 0.02), sunView * 0.34);
@@ -728,6 +737,8 @@ window.XSH.SHADERS = {
   uniform float uNight;
   uniform float uLateNight; // 1.0 = 凌晨 00:00~05:30 全校熄灯，仅路灯与部分熬夜宿舍亮灯！
   uniform float uRain;
+  uniform float uAssam;
+  uniform float uDrone;
   uniform float uTime;
   out vec4 outColor;
 
