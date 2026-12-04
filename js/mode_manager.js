@@ -33,21 +33,21 @@ const STORY_CHAPTERS = [
   {
     id: 'act3_sunset_walk',
     actLabel: '第 3 幕 · 18:00 黄昏 · 校园漫步',
-    objective: '趁着落日黄昏，前往【相思湖田径场】或【吉星图书馆】按 E 完成黄昏打卡',
+    objective: '趁着落日黄昏，前往【数科院田径场】或【吉星图书馆】按 E 完成黄昏打卡',
     targetHour: 17.78,
     raining: false,
     introText: '“忙了一天，趁着夕阳去操场或图书馆再打个卡吧。”',
-    doneText: '“橘色的晚霞洒满紫荆花和教学楼，这就是相思湖最治愈的傍晚啊。”',
+    doneText: '“橘色的晚霞洒满紫荆花和教学楼，这就是数科院最治愈的傍晚啊。”',
     reward: 3
   },
   {
     id: 'act4_night_finale',
-    actLabel: '第 4 幕 · 21:00 夜晚 · 决战光明顶（终章）',
-    objective: '夜色降临，再次登上【光明顶】按 E 点燃终章烟花',
+    actLabel: '第 4 幕 · 21:00 夜晚 · 决战光明顶·青春记忆馆（终章）',
+    objective: '夜色降临，再次登上【光明顶 · 青春记忆馆】按 E 点燃终章烟花',
     targetHour: 21.25,
     raining: false,
-    introText: '“夜色降临，回到光明顶看看今晚亮灯的校园吧。”',
-    doneText: '“万家灯火与漫天烟花在相思湖夜空绽放——早八与光明顶的 24 小时，圆满收官！”',
+    introText: '“夜色降临，回到光明顶青春记忆馆看看今晚亮灯的校园吧。”',
+    doneText: '“万家灯火与漫天烟花在南宁数字科技学院夜空绽放——早八与青春记忆馆的 24 小时，圆满收官！”',
     reward: 5
   }
 ];
@@ -231,7 +231,7 @@ window.XSH.createGameModeManager = function (world, player, gameplay, audio, ui,
     } else if (idx === 2) {
       // 第 3 幕：黄昏校园漫步
       showSubtitle(ch.actLabel, ch.introText, () => {
-        ui.showToast('🌅 天色渐晚，前往【相思湖田径场】或【吉星图书馆】按 E 打卡！', 3.2);
+        ui.showToast('🌅 天色渐晚，前往【数科院田径场】或【吉星图书馆】按 E 打卡！', 3.2);
       });
     } else if (idx === 3) {
       // 第 4 幕：夜晚决战光明顶（终章）
@@ -281,7 +281,7 @@ window.XSH.createGameModeManager = function (world, player, gameplay, audio, ui,
     const sec = elapsedSec % 60;
     const funnyTitle = storyLate
       ? '🏃 早八卡点被记名但依然热爱生活奖'
-      : (elapsedSec < 120 ? '⚡ 相思湖闪电卷王 · 全勤满绩之星' : '🌅 光明顶最浪漫的 24 小时漫游者');
+      : (elapsedSec < 120 ? '⚡ 数科院闪电卷王 · 全勤满绩之星' : '🌅 青春记忆馆最浪漫的 24 小时漫游者');
 
     const elTime = document.getElementById('rep-time');
     const elCred = document.getElementById('rep-credits');

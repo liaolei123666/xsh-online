@@ -1,5 +1,5 @@
 'use strict';
-/* 相思湖学院 online — 零依赖 WebGL2 真实地形开放世界校园
+/* 数科院 online — 零依赖 WebGL2 真实地形开放世界校园（南宁数字科技学院）
    模块：js/shaders.js + js/audio.js + js/terrain.js + js/world.js + js/ui.js + js/main.js
 */
 (async function () {
@@ -120,7 +120,7 @@
   const U = {};
   [
     'uMVP', 'uCam', 'uTex', 'uUseTex', 'uLight', 'uSunCol', 'uSkyAmb', 'uGndAmb',
-    'uFogCol', 'uFogNear', 'uFogFar', 'uExposure', 'uNight', 'uLateNight', 'uRain', 'uTime', 'uSeasonW', 'uHalfSize', 'uFlat'
+    'uFogCol', 'uFogNear', 'uFogFar', 'uExposure', 'uNight', 'uLateNight', 'uRain', 'uAssam', 'uDrone', 'uTime', 'uSeasonW', 'uHalfSize', 'uFlat'
   ].forEach(k => { U[k] = gl.getUniformLocation(prog, k); });
 
   const skyProg = createProgram(SH.SKY_VS, SH.SKY_FS);
@@ -230,20 +230,27 @@
     if (inDorm416) exitDorm416(true);
     if (mode === 'bike') dismountBike();
     if (mode === 'bus') exitBus(true);
-    if (mode === 'drone') mode = 'walk';
+    if (mode === 'drone') { mode = 'walk'; droneOrbit = false; droneLerp = null; if (typeof syncDroneHudUI === 'function') syncDroneHudUI(); }
     if (player.state.personalScooterOn) player.state.personalScooterOn = false;
     const room = classrooms.enterRoom(roomId, portalObj);
     if (!room) return;
+    const fy = room.floorHeightAt(room.spawn.x, room.spawn.z);
     cam.x = room.spawn.x;
     cam.z = room.spawn.z;
-    cam.y = room.floorHeightAt(room.spawn.x, room.spawn.z) + player.eyeHeight();
+    cam.y = fy + player.eyeHeight();
     cam.yaw = room.spawn.yaw;
     cam.pitch = room.spawn.pitch;
     cam.roll = 0;
     vy = 0; onGround = true;
+    player.state.x = cam.x;
+    player.state.y = fy;
+    player.state.z = cam.z;
+    player.state.yaw = cam.yaw;
+    player.state.bodyYaw = cam.yaw;
+    player.state.moveYaw = cam.yaw;
     if (labelsEl) labelsEl.style.display = 'none';
     audio.playMount(true);
-    ui.showToast('🏫 已进入 ' + room.name + '（按 E 可互动或从出口门返回室外）', 3.0);
+    ui.showToast('🏫 已进入 ' + room.name + '（按 E 互动 · 按 L 切换实验室 · 门口按 E 返回室外）', 3.2);
   }
   function exitClassroom(silent) {
     if (!classrooms.activeRoomId) return;
@@ -350,7 +357,7 @@
     setSeason(idx) { setSeason(idx, false); },
     toggleRain() {
       raining = !raining;
-      ui.showToast(raining ? '🌧️ 细雨降临相思湖校园（黄泥山阿萨姆泥浆已奔涌！）' : '☀️ 雨过天晴', 2.4);
+      ui.showToast(raining ? '🌧️ 细雨降临南宁数字科技学院校园' : '☀️ 雨过天晴', 2.2);
     },
     toggleDrone() { toggleDroneMode(); },
     summonBike() { summonOrToggleBike(); },
@@ -359,19 +366,21 @@
     teleport(x, z, yaw) {
       exitAnyInterior();
       if (mode === 'bus') exitBus(true);
-      if (mode === 'drone') { mode = 'walk'; cam.roll = 0; vy = 0; onGround = true; }
+      if (mode === 'drone') { mode = 'walk'; droneOrbit = false; droneLerp = null; cam.roll = 0; vy = 0; onGround = true; if (typeof syncDroneHudUI === 'function') syncDroneHudUI(); }
       player.startLerpTeleport(x, z, yaw, 0.8);
       if (activeBike) { activeBike.x = x; activeBike.z = z; if (yaw !== undefined) activeBike.yaw = yaw; bikeSpeed = 0; }
     },
     onMapOpen() { ui.openMapWithCam(cam); }
   });
 
-  // 阿萨姆场景一键切换按钮（黄泥山暴雨 + 四大坡道“阿萨姆奶茶”泥浆激流 + 传送至中轴大坡观景位！）
+  // 阿萨姆场景已默认隐藏（仅保留底层能力与隐藏调试开关 window.__setAssam）
+  let assamMode = false;
   const btnAssam = document.getElementById('btn-assam');
   if (btnAssam) {
     btnAssam.addEventListener('click', () => {
       audio.unlock();
-      if (!raining) {
+      assamMode = !assamMode;
+      if (assamMode) {
         raining = true;
         timeOfDay = 15.2;
         autoTime = false;
@@ -382,14 +391,55 @@
           if (activeBike) { activeBike.x = world.assamSpot.x; activeBike.z = world.assamSpot.z; activeBike.yaw = world.assamSpot.yaw; bikeSpeed = 0; }
         }
         btnAssam.classList.add('active');
-        ui.showToast('🧋 欢迎来到相院限定【阿萨姆场景】！黄泥山遇雨变身超大杯“阿萨姆奶茶”顺大坡奔涌～', 3.8);
       } else {
         raining = false;
         btnAssam.classList.remove('active');
-        ui.showToast('☀️ 阿萨姆退潮啦，校园恢复晴朗！', 2.0);
       }
     });
   }
+  window.__setAssam = on => { assamMode = !!on; if (assamMode) raining = true; };
+
+  // 实验室快捷导览弹窗（综合楼吉美 4 间 + 六教实验楼吉芯 4 间，一键直达或室内互切！）
+  const labsModal = document.getElementById('labs-modal');
+  const labsBody = document.getElementById('labs-modal-body');
+  const btnLabs = document.getElementById('btn-labs');
+  const btnLabsClose = document.getElementById('btn-labs-close');
+  function isLabsOpen() { return !!(labsModal && labsModal.style.display === 'flex'); }
+  function closeLabsModal() { if (labsModal) labsModal.style.display = 'none'; }
+  function openLabsModal() {
+    if (!labsModal || !labsBody) return;
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (ui.isMapOpen()) ui.toggleMap(false);
+    labsBody.innerHTML = '';
+    for (const grp of (classrooms.labDirectory || [])) {
+      const h = document.createElement('div');
+      h.className = 'labs-grp-title';
+      h.textContent = grp.group;
+      labsBody.appendChild(h);
+      const grid = document.createElement('div');
+      grid.className = 'labs-grid';
+      for (const it of grp.items) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'lab-card-btn' + (classrooms.activeRoomId === it.roomId ? ' active' : '');
+        b.innerHTML = '<div class="lc-name">' + it.label + '</div><div class="lc-sub">' + it.sub + '</div>';
+        b.addEventListener('click', () => {
+          closeLabsModal();
+          if (inDorm416) exitDorm416(true);
+          if (inTimeCapsule) exitTimeCapsule(true);
+          if (classrooms.activeRoomId) classrooms.exitRoom();
+          const pt = classrooms.portals.find(p => p.roomId === it.roomId);
+          enterClassroom(it.roomId, pt);
+        });
+        grid.appendChild(b);
+      }
+      labsBody.appendChild(grid);
+    }
+    labsModal.style.display = 'flex';
+  }
+  if (btnLabs) btnLabs.addEventListener('click', e => { e.stopPropagation(); audio.unlock(); openLabsModal(); });
+  if (btnLabsClose) btnLabsClose.addEventListener('click', closeLabsModal);
+  if (labsModal) labsModal.addEventListener('click', e => { if (e.target === labsModal) closeLabsModal(); });
 
   // 独立玩法模块：核心任务与学分商店 + 完全独立的彩蛋系统 + 开局双模式与剧本状态机
   const gameplay = window.XSH.createGameplay(world, player, audio, ui, {
@@ -913,6 +963,89 @@
     boardBus(best);
   }
 
+  // 高清无人机航拍视角系统（5 大精选电影级机位 + 平滑阻尼飞行 + 滚轮变焦 + 环绕巡航！）
+  const DRONE_PRESETS = [
+    { name: '全景鸟瞰', px: -460, py: 148, pz: 360, tx: 40, ty: 12, tz: -110, fov: 60 },
+    { name: '山脊蓄水塘', px: -595, py: 92, pz: 230, tx: -160, ty: 26, tz: 60, fov: 58 },
+    { name: '中轴图书馆', px: 10, py: 82, pz: -430, tx: 148, ty: 16, tz: -182, fov: 56 },
+    { name: '青春记忆馆', px: -55, py: 108, pz: 195, tx: 7, ty: 56, tz: 268, fov: 56 },
+    { name: '田径场球场', px: -95, py: 104, pz: -155, tx: 35, ty: 6, tz: -55, fov: 62 }
+  ];
+  let droneTargetFov = 60;
+  let droneVel = { x: 0, y: 0, z: 0 };
+  let droneOrbit = false;
+  let droneOrbitCenter = { x: 0, y: 18, z: -20, r: 340, h: 120, ang: 0 };
+  let droneActivePreset = -1;
+  let droneLerp = null;
+
+  const droneHudEl = document.getElementById('drone-hud');
+  const droneStatsEl = document.getElementById('drone-stats');
+  const btnDroneOrbit = document.getElementById('btn-drone-orbit');
+  const btnDroneExit = document.getElementById('btn-drone-exit');
+  const dronePresetBtns = Array.from(document.querySelectorAll('[data-drone-preset]'));
+
+  function syncDroneHudUI() {
+    if (droneHudEl) droneHudEl.classList.toggle('show', mode === 'drone');
+    if (btnDroneOrbit) btnDroneOrbit.classList.toggle('active', droneOrbit);
+    dronePresetBtns.forEach(b => {
+      b.classList.toggle('active', parseInt(b.dataset.dronePreset, 10) === droneActivePreset);
+    });
+  }
+
+  function flyToDronePreset(idx, instant) {
+    const p = DRONE_PRESETS[idx];
+    if (!p) return;
+    if (mode !== 'drone') toggleDroneMode();
+    droneOrbit = false;
+    droneActivePreset = idx;
+    droneTargetFov = p.fov;
+    const dx = p.tx - p.px, dy = p.ty - p.py, dz = p.tz - p.pz;
+    const tyaw = Math.atan2(dx, -dz);
+    const tpitch = Math.atan2(dy, Math.hypot(dx, dz));
+    if (instant) {
+      cam.x = p.px; cam.y = p.py; cam.z = p.pz;
+      cam.yaw = tyaw; cam.pitch = tpitch;
+      droneLerp = null;
+    } else {
+      droneLerp = {
+        t: 0, dur: 0.95,
+        sx: cam.x, sy: cam.y, sz: cam.z, syaw: cam.yaw, spitch: cam.pitch,
+        ex: p.px, ey: p.py, ez: p.pz, eyaw: tyaw, epitch: tpitch
+      };
+    }
+    droneVel.x = droneVel.y = droneVel.z = 0;
+    syncDroneHudUI();
+    ui.showToast('🛸 航拍机位：' + p.name + '（滚轮变焦 · WASD自由飞行）', 2.0);
+  }
+  dronePresetBtns.forEach(b => {
+    b.addEventListener('click', e => {
+      e.stopPropagation();
+      audio.unlock();
+      flyToDronePreset(parseInt(b.dataset.dronePreset, 10), false);
+    });
+  });
+  if (btnDroneOrbit) {
+    btnDroneOrbit.addEventListener('click', e => {
+      e.stopPropagation();
+      audio.unlock();
+      if (mode !== 'drone') return;
+      droneOrbit = !droneOrbit;
+      droneLerp = null;
+      if (droneOrbit) {
+        const cx = 0, cz = -20;
+        const r = clamp(Math.hypot(cam.x - cx, cam.z - cz), 90, 520);
+        droneOrbitCenter = { x: cx, y: 14, z: cz, r, h: clamp(cam.y, 75, 220), ang: Math.atan2(cam.z - cz, cam.x - cx) };
+        ui.showToast('🎥 已开启高清无人机全景环绕巡航', 1.8);
+      } else {
+        ui.showToast('🛸 已切回自由手动飞行', 1.5);
+      }
+      syncDroneHudUI();
+    });
+  }
+  if (btnDroneExit) {
+    btnDroneExit.addEventListener('click', e => { e.stopPropagation(); if (mode === 'drone') toggleDroneMode(); });
+  }
+
   function toggleDroneMode() {
     audio.unlock();
     if (inDorm416 || inTimeCapsule || classrooms.activeRoomId) { ui.showToast('室内无法起飞无人机，先返回室外吧', 2.0); return; }
@@ -922,6 +1055,10 @@
     if (mode === 'bus') exitBus(true);
     if (mode === 'drone') {
       mode = 'walk';
+      droneOrbit = false;
+      droneLerp = null;
+      droneActivePreset = -1;
+      droneVel.x = droneVel.y = droneVel.z = 0;
       const [nx, nz] = resolve(clamp(cam.x, -900, 900), clamp(cam.z, -500, 500), 0.7);
       const gy = world.walkHeightAt(nx, nz);
       cam.x = nx; cam.z = nz; cam.y = gy + player.eyeHeight();
@@ -932,14 +1069,21 @@
       if (player.state.viewMode === 'cinematic') player.state.viewMode = 'third';
       player.state.x = nx; player.state.y = gy; player.state.z = nz;
       player.state.yaw = cam.yaw; player.state.bodyYaw = cam.yaw; player.state.moveYaw = cam.yaw;
+      syncDroneHudUI();
       ui.showToast('🚶 已退出航拍，返回地面人物视角', 1.6);
     } else {
       mode = 'drone';
+      droneOrbit = false;
+      droneLerp = null;
+      droneActivePreset = -1;
+      droneTargetFov = 60;
+      droneVel.x = droneVel.y = droneVel.z = 0;
       player.state.rideYawOffset = 0;
-      cam.y = Math.max(cam.y, world.walkHeightAt(cam.x, cam.z) + 52);
-      cam.pitch = Math.min(cam.pitch, -0.32);
+      cam.y = Math.max(cam.y, world.walkHeightAt(cam.x, cam.z) + 68);
+      cam.pitch = Math.min(cam.pitch, -0.36);
       cam.roll = 0;
-      ui.showToast('🛸 无人机航拍已起飞（按 P 或 V 随时返回人物视角）', 2.4);
+      syncDroneHudUI();
+      ui.showToast('🛸 高清无人机已起飞（滚轮变焦 · 1~5 精选航拍机位 · P/V 返航）', 2.8);
     }
   }
 
@@ -955,7 +1099,7 @@
         audio.playCheckin(all);
         ui.refreshCheckins(cam);
         ui.showPostcard(lm, done, world.landmarks.length);
-        if (all) ui.showToast('🏆 恭喜达成相思湖学院 ' + done + '/' + world.landmarks.length + ' 全地标打卡！', 4.5);
+        if (all) ui.showToast('🏆 恭喜达成南宁数字科技学院 ' + done + '/' + world.landmarks.length + ' 全地标打卡！', 4.5);
       }
     }
   }
@@ -1028,7 +1172,7 @@
   let locked = false, dragging = false, lastMX = 0, lastMY = 0;
 
   function isOverlayBlocking() {
-    return modeManager.mode === 'MENU' || modeManager.isPauseOpen() || ui.isMapOpen() || easterEggs.isModalOpen() || gameplay.isTmallOpen() || gameplay.isLuckinOpen() || gameplay.isCottiOpen() || modeManager.isSubtitleVisible;
+    return modeManager.mode === 'MENU' || modeManager.isPauseOpen() || ui.isMapOpen() || easterEggs.isModalOpen() || gameplay.isTmallOpen() || gameplay.isLuckinOpen() || gameplay.isCottiOpen() || isLabsOpen() || modeManager.isSubtitleVisible;
   }
 
   canvas.addEventListener('click', () => {
@@ -1046,7 +1190,9 @@
   });
   canvas.addEventListener('wheel', e => {
     if (isOverlayBlocking()) return;
-    if (mode === 'walk' || mode === 'bike' || mode === 'bus') {
+    if (mode === 'drone') {
+      droneTargetFov = clamp(droneTargetFov + Math.sign(e.deltaY) * 3.0, 42, 84);
+    } else if (mode === 'walk' || mode === 'bike' || mode === 'bus') {
       player.zoomThirdPerson(e.deltaY);
     }
   }, { passive: true });
@@ -1093,6 +1239,10 @@
     }
     if (gameplay.isCottiOpen()) {
       if (e.code === 'Escape') gameplay.closeCottiModal();
+      return;
+    }
+    if (isLabsOpen()) {
+      if (e.code === 'Escape' || e.code === 'KeyL') closeLabsModal();
       return;
     }
     if (isBikeScanOpen()) {
@@ -1242,9 +1392,14 @@
       ui.showToast(label, 1.8);
     } else if (e.code === 'KeyP') {
       toggleDroneMode();
+    } else if (e.code === 'KeyL') {
+      openLabsModal();
     } else if (e.code === 'KeyB') {
       summonOrToggleBike();
     } else if (e.code === 'KeyG') {
+      const hidden = document.body.classList.toggle('ui-hidden');
+      if (!hidden) ui.showToast('👁️ 已恢复界面面板（按 G 再次一键隐藏录制）', 1.8);
+    } else if (e.code === 'KeyK') {
       const gmdDist = Math.hypot(cam.x - world.gmd.frontX, cam.z - world.gmd.frontZ);
       if (gmdDist <= 38 || gameplay.state.shop.fireworks) {
         if (!gameplay.triggerGuangmingdingFireworks(false) && gmdDist > 38) toggleBusRide();
@@ -1253,7 +1408,7 @@
       }
     } else if (e.code === 'KeyR') {
       raining = !raining;
-      ui.showToast(raining ? '🌧️ 细雨降临相思湖校园' : '☀️ 雨过天晴', 1.8);
+      ui.showToast(raining ? '🌧️ 细雨降临南宁数字科技学院校园' : '☀️ 雨过天晴', 1.8);
     } else if (e.code === 'KeyY') {
       setSeason((seasonIdx + 1) % 4, false);
     } else if (e.code === 'KeyF') {
@@ -1271,6 +1426,8 @@
     } else if (e.code === 'KeyU') {
       const m = audio.toggleMute();
       ui.showToast(m ? '已静音' : '已开启音效', 1.4);
+    } else if (mode === 'drone' && e.code >= 'Digit1' && e.code <= 'Digit5') {
+      flyToDronePreset(parseInt(e.code.slice(5), 10) - 1, false);
     } else if (e.code === 'Digit1') { timeOfDay = 6.5; raining = false; autoTime = false; ui.showToast('切换至 清晨 06:30', 1.5); }
     else if (e.code === 'Digit2') { timeOfDay = 14.5; raining = false; autoTime = false; ui.showToast('切换至 晴午 14:30', 1.5); }
     else if (e.code === 'Digit3') { timeOfDay = 17.70; raining = false; autoTime = false; ui.showToast('🌅 切换至 晚霞火烧云 17:42', 1.8); }
@@ -1311,6 +1468,7 @@
   window.__setRain = on => { raining = !!on; };
   window.__setSeason = idx => setSeason(idx, true);
   window.__setDrone = on => { if ((mode === 'drone') !== !!on) toggleDroneMode(); };
+  window.__dronePreset = (idx, inst) => flyToDronePreset(idx, !!inst);
   window.__toggleBike = () => summonOrToggleBike();
   window.__boardBus = () => toggleBusRide();
   window.__teleport = (x, z) => { exitAnyInterior(); const [cx, cz] = world.findClearSpot(x, z, 0, 1, 0); cam.x = cx; cam.z = cz; cam.y = world.walkHeightAt(cx, cz) + player.eyeHeight(); };
@@ -1607,24 +1765,60 @@
         audio.updateMotor(bikeSpeed, wheelie, true);
         audio.updateSteps(false, false, true, dt);
       } else if (mode === 'drone' || window.__free) {
-        const spd = turbo ? 72 : 28;
-        const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-        let vx = 0, vyD = 0, vz = 0;
-        if (keys['KeyW'] || keys['ArrowUp']) { vx += fwdX * cp; vyD += sp; vz += fwdZ * cp; }
-        if (keys['KeyS'] || keys['ArrowDown']) { vx -= fwdX * cp; vyD -= sp; vz -= fwdZ * cp; }
-        if (keys['KeyD'] || keys['ArrowRight']) { vx += rgtX; vz += rgtZ; }
-        if (keys['KeyA'] || keys['ArrowLeft']) { vx -= rgtX; vz -= rgtZ; }
-        if (keys['Space']) vyD += 1;
-        if (keys['KeyC'] || keys['ControlLeft']) vyD -= 1;
-        const vl = Math.hypot(vx, vyD, vz);
-        if (vl > 0) {
-          cam.x += (vx / vl) * spd * dt;
-          cam.y += (vyD / vl) * spd * dt;
-          cam.z += (vz / vl) * spd * dt;
+        if (droneLerp && mode === 'drone') {
+          droneLerp.t += dt;
+          const u = clamp(droneLerp.t / droneLerp.dur, 0, 1);
+          const s = u * u * (3 - 2 * u);
+          cam.x = lerp(droneLerp.sx, droneLerp.ex, s);
+          cam.y = lerp(droneLerp.sy, droneLerp.ey, s);
+          cam.z = lerp(droneLerp.sz, droneLerp.ez, s);
+          let dyaw = droneLerp.eyaw - droneLerp.syaw;
+          while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+          while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+          cam.yaw = droneLerp.syaw + dyaw * s;
+          cam.pitch = lerp(droneLerp.spitch, droneLerp.epitch, s);
+          if (u >= 1) droneLerp = null;
+        } else if (droneOrbit && mode === 'drone') {
+          droneOrbitCenter.ang += dt * 0.14;
+          cam.x = droneOrbitCenter.x + Math.cos(droneOrbitCenter.ang) * droneOrbitCenter.r;
+          cam.z = droneOrbitCenter.z + Math.sin(droneOrbitCenter.ang) * droneOrbitCenter.r;
+          cam.y = droneOrbitCenter.h;
+          const dx = droneOrbitCenter.x - cam.x, dy = droneOrbitCenter.y - cam.y, dz = droneOrbitCenter.z - cam.z;
+          cam.yaw = Math.atan2(dx, -dz);
+          cam.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+        } else {
+          const spd = turbo ? 82 : 34;
+          const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+          let vx = 0, vyD = 0, vz = 0;
+          if (keys['KeyW'] || keys['ArrowUp']) { vx += fwdX * cp; vyD += sp; vz += fwdZ * cp; }
+          if (keys['KeyS'] || keys['ArrowDown']) { vx -= fwdX * cp; vyD -= sp; vz -= fwdZ * cp; }
+          if (keys['KeyD'] || keys['ArrowRight']) { vx += rgtX; vz += rgtZ; }
+          if (keys['KeyA'] || keys['ArrowLeft']) { vx -= rgtX; vz -= rgtZ; }
+          if (keys['Space']) vyD += 1;
+          if (keys['KeyC'] || keys['ControlLeft']) vyD -= 1;
+          const vl = Math.hypot(vx, vyD, vz);
+          const tvx = vl > 0 ? (vx / vl) * spd : 0;
+          const tvy = vl > 0 ? (vyD / vl) * spd : 0;
+          const tvz = vl > 0 ? (vz / vl) * spd : 0;
+          const damp = Math.min(1, dt * 7.5);
+          droneVel.x = lerp(droneVel.x, tvx, damp);
+          droneVel.y = lerp(droneVel.y, tvy, damp);
+          droneVel.z = lerp(droneVel.z, tvz, damp);
+          cam.x += droneVel.x * dt;
+          cam.y += droneVel.y * dt;
+          cam.z += droneVel.z * dt;
           if (!window.__free) {
-            const minH = terrain.heightAt(cam.x, cam.z) + 2.5;
-            cam.y = clamp(cam.y, minH, 460);
+            cam.x = clamp(cam.x, -980, 980);
+            cam.z = clamp(cam.z, -620, 620);
+            const minH = terrain.heightAt(cam.x, cam.z) + 3.0;
+            cam.y = clamp(cam.y, minH, 520);
           }
+          if (vl > 0) { droneActivePreset = -1; }
+        }
+        if (droneStatsEl && mode === 'drone') {
+          const asl = Math.round(terrain.aslAt(cam.x, cam.z) + (cam.y - terrain.heightAt(cam.x, cam.z)));
+          const agl = Math.max(0, Math.round(cam.y - terrain.heightAt(cam.x, cam.z)));
+          droneStatsEl.textContent = '海拔 ' + asl + 'm · 距地 ' + agl + 'm · 焦段 ' + Math.round(fovDeg) + '°';
         }
         cam.roll = lerp(cam.roll, 0, Math.min(1, dt * 8));
         audio.updateMotor(0, false, false);
@@ -1695,14 +1889,19 @@
 
     if (!inDorm416 && !activeRoom && modeManager.mode !== 'MENU') checkLandmarks();
 
-    const targetFov = mode === 'bike' ? (70 + clamp(Math.abs(bikeSpeed) * 0.55, 0, 10)) : 70;
+    const targetFov = mode === 'drone' ? droneTargetFov : (mode === 'bike' ? (70 + clamp(Math.abs(bikeSpeed) * 0.55, 0, 10)) : 70);
     fovDeg = lerp(fovDeg, targetFov, Math.min(1, dt * 6));
     const fovRad = fovDeg * Math.PI / 180;
     const aspect = canvas.width / Math.max(1, canvas.height);
 
     const pitchEff = clamp(cam.pitch + (mode === 'bike' && activeBike ? activeBike.pitch * 0.55 + bikeTerrainPitch * 0.45 : 0), -1.48, 1.48);
     const eyeYFirst = cam.y + (mode === 'walk' && !player.state.personalScooterOn && onGround && moving && player.state.viewBlend < 0.2 ? Math.sin(walkBob) * 0.045 : 0);
-    const camPose = player.computeCamera({ x: cam.x, y: eyeYFirst, z: cam.z, yaw: cam.yaw, pitch: pitchEff, roll: cam.roll }, inDorm416 || inTimeCapsule || !!activeRoom, mode);
+    const camPose = player.computeCamera(
+      { x: cam.x, y: eyeYFirst, z: cam.z, yaw: cam.yaw, pitch: pitchEff, roll: cam.roll },
+      inDorm416 || inTimeCapsule || !!activeRoom,
+      mode,
+      activeRoom ? activeRoom.bounds : null
+    );
     const eyePos = camPose.eye;
     const eyeY = eyePos[1];
     const cr = Math.cos(camPose.roll), sr = Math.sin(camPose.roll);
@@ -1729,7 +1928,8 @@
           easterEggs.appendEggVerts(dyn, elapsed);
         }
       },
-      (inDorm416 || activeRoom) ? 0 : rainLevel
+      (inDorm416 || activeRoom) ? 0 : rainLevel,
+      assamMode
     );
     const dynCount = dynVerts.length / STRIDE;
     if (dynVerts.length > dynScratch.length) dynScratch = new Float32Array(Math.ceil(dynVerts.length * 1.35));
@@ -1921,6 +2121,8 @@
       gl.uniform1f(U.uExposure, 1.08);
       gl.uniform1f(U.uNight, 0.20);
       gl.uniform1f(U.uRain, 0.0);
+      gl.uniform1f(U.uAssam, 0.0);
+      gl.uniform1f(U.uDrone, 0.0);
       gl.uniform1f(U.uTime, elapsed);
       gl.uniform4fv(U.uSeasonW, seasonW);
       gl.uniform2f(U.uHalfSize, hw, hh);
@@ -2009,14 +2211,16 @@
     gl.uniform3fv(U.uSkyAmb, skyState.skyAmb);
     gl.uniform3fv(U.uGndAmb, skyState.gndAmb);
     gl.uniform3fv(U.uFogCol, skyState.fogCol);
-    gl.uniform1f(U.uFogNear, (mode === 'drone' ? 920 : 560) * (1.0 - rainLevel * 0.35));
-    gl.uniform1f(U.uFogFar, (mode === 'drone' ? 3500 : 2300) * (1.0 - rainLevel * 0.30));
+    gl.uniform1f(U.uFogNear, (mode === 'drone' ? 1350 : 560) * (1.0 - rainLevel * 0.35));
+    gl.uniform1f(U.uFogFar, (mode === 'drone' ? 5200 : 2300) * (1.0 - rainLevel * 0.30));
     gl.uniform1f(U.uExposure, skyState.exposure);
     const hMod = ((timeOfDay % 24) + 24) % 24;
     const lateNightF = (hMod < 5.3) ? 1.0 : (hMod >= 23.75 ? clamp((hMod - 23.75) / 0.25, 0, 1) : 0.0);
     gl.uniform1f(U.uNight, skyState.nightF);
     gl.uniform1f(U.uLateNight, lateNightF);
     gl.uniform1f(U.uRain, rainLevel);
+    gl.uniform1f(U.uAssam, assamMode ? 1.0 : 0.0);
+    gl.uniform1f(U.uDrone, mode === 'drone' ? 1.0 : 0.0);
     gl.uniform1f(U.uTime, elapsed);
     gl.uniform4fv(U.uSeasonW, seasonW);
     gl.uniform2f(U.uHalfSize, hw, hh);
@@ -2130,7 +2334,7 @@
         gl.drawArrays(gl.TRIANGLES, 0, grassCount);
       }
 
-      if (assamCount > 0 && rainLevel > 0.08) {
+      if (assamMode && assamCount > 0 && rainLevel > 0.08) {
         gl.bindBuffer(gl.ARRAY_BUFFER, assamBuf);
         bindMainLayout();
         gl.drawArrays(gl.TRIANGLES, 0, assamCount);
@@ -2154,8 +2358,8 @@
         gl.uniform3fv(SGU.uSkyAmb, skyState.skyAmb);
         gl.uniform3fv(SGU.uGndAmb, skyState.gndAmb);
         gl.uniform3fv(SGU.uFogCol, skyState.fogCol);
-        gl.uniform1f(SGU.uFogNear, (mode === 'drone' ? 920 : 560) * (1.0 - rainLevel * 0.35));
-        gl.uniform1f(SGU.uFogFar, (mode === 'drone' ? 3500 : 2300) * (1.0 - rainLevel * 0.30));
+        gl.uniform1f(SGU.uFogNear, (mode === 'drone' ? 1350 : 560) * (1.0 - rainLevel * 0.35));
+        gl.uniform1f(SGU.uFogFar, (mode === 'drone' ? 5200 : 2300) * (1.0 - rainLevel * 0.30));
         gl.uniform1f(SGU.uNight, skyState.nightF);
         gl.uniform3f(SGU.uCam, eyePos[0], eyePos[1], eyePos[2]);
         gl.bindBuffer(gl.ARRAY_BUFFER, signMesh.buf);

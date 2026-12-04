@@ -222,7 +222,7 @@ window.XSH.createPlayer = function (world) {
   }
 
   // 计算最终渲染相机眼位与注视点（支持第一人称、第三人称防穿墙弹簧臂、全景环绕运镜）
-  function computeCamera(camObj, inInterior, mode) {
+  function computeCamera(camObj, inInterior, mode, interiorBounds) {
     if (state.orbitActive && !inInterior) {
       const ex = state.orbitCx + Math.sin(state.orbitAngle) * state.orbitRadius;
       const ez = state.orbitCz + Math.cos(state.orbitAngle) * state.orbitRadius;
@@ -272,7 +272,7 @@ window.XSH.createPlayer = function (world) {
     const backZ = Math.cos(camYawEff) * Math.cos(armPitch);
     const backY = -Math.sin(armPitch) * 0.92 + (mode === 'bus' ? 0.24 : 0.16);
 
-    // 防穿墙步进收缩
+    // 防穿墙步进收缩（室外防穿建筑，室内严防穿出房间四壁！）
     let safeDist = desiredDist;
     if (!inInterior) {
       const steps = 7;
@@ -285,6 +285,15 @@ window.XSH.createPlayer = function (world) {
           break;
         }
       }
+    } else if (interiorBounds) {
+      const pad = 0.28;
+      const minX = interiorBounds.x0 + pad, maxX = interiorBounds.x1 - pad;
+      const minZ = interiorBounds.z0 + pad, maxZ = interiorBounds.z1 - pad;
+      if (backX > 1e-4) safeDist = Math.min(safeDist, Math.max(0.15, (maxX - state.x) / backX));
+      else if (backX < -1e-4) safeDist = Math.min(safeDist, Math.max(0.15, (minX - state.x) / backX));
+      if (backZ > 1e-4) safeDist = Math.min(safeDist, Math.max(0.15, (maxZ - state.z) / backZ));
+      else if (backZ < -1e-4) safeDist = Math.min(safeDist, Math.max(0.15, (minZ - state.z) / backZ));
+      safeDist = Math.max(0.15, safeDist);
     }
 
     let ex = state.x + backX * safeDist;
@@ -294,8 +303,12 @@ window.XSH.createPlayer = function (world) {
       const gAtCam = world.walkHeightAt(ex, ez);
       if (ey < gAtCam + 0.35) ey = gAtCam + 0.35;
     } else {
+      if (interiorBounds) {
+        ex = Math.max(interiorBounds.x0 + 0.24, Math.min(interiorBounds.x1 - 0.24, ex));
+        ez = Math.max(interiorBounds.z0 + 0.24, Math.min(interiorBounds.z1 - 0.24, ez));
+      }
       if (ey < state.y + 0.38) ey = state.y + 0.38;
-      if (ey > state.y + 2.95) ey = state.y + 2.95;
+      if (ey > state.y + 2.85) ey = state.y + 2.85;
     }
 
     // 相机始终稳稳聚焦在人物胸肩中心，环绕时人物居中不跑偏，拉近时可清晰端详五官与穿搭！

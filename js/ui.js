@@ -104,7 +104,7 @@ window.XSH.createUI = function (world, terrain, meta, callbacks) {
     const gmd = world.landmarks.find(l => l.id === 'guangmingding');
     if (gmd) {
       callbacks.teleport(gmd.x, gmd.z, Math.atan2(gmd.bx - gmd.x, -(gmd.bz - gmd.z)));
-      showToast('已直达光明顶（+51m 山巅白色尖顶礼堂）', 2.4);
+      showToast('已直达光明顶 · 青春记忆馆（+51m 山巅白色尖拱地标）', 2.4);
     }
   });
   const btnMute = document.getElementById('btn-mute');
@@ -652,12 +652,12 @@ window.XSH.createUI = function (world, terrain, meta, callbacks) {
         modeEl.textContent = '🛸 无人机航拍';
         modeEl.className = 'badge drone';
         bikeHudEl.classList.remove('show');
-        hintEl.textContent = 'WASD 飞行 · Space 上升 · C 下降 · Shift 加速 · V 返回地面 · R 开关雨天 · M 大地图';
+        hintEl.textContent = 'WASD 飞行 · Space 上升 · C 下降 · Shift 加速 · 滚轮调焦段 · 1~5 机位 · G 隐藏界面(录制) · P/V 返航';
       } else {
         modeEl.textContent = '🚶 校园漫步';
         modeEl.className = 'badge walk';
         bikeHudEl.classList.remove('show');
-        hintEl.textContent = 'WASD 走 · Shift 跑 · Space 跳 · E 骑电驴/乘校车 · B 召唤电驴 · G 乘摆渡车 · R 下雨 · V 航拍 · M 大地图 · 1-5 昼夜雨夜';
+        hintEl.textContent = 'WASD 走 · Shift 跑 · Space 跳 · E 互动/进实验室 · L 实验室 · B 电驴 · P 航拍 · G 隐藏界面(录制) · M 大地图';
       }
 
       if (promptText && !mapOpen) {
