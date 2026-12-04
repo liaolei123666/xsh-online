@@ -5,7 +5,7 @@ window.XSH = window.XSH || {};
 
 window.XSH.createSignage = function (gl) {
   const SW = 1024;
-  const SH = 4608;
+  const SH = 6144;
   const cv = document.createElement('canvas');
   cv.width = SW;
   cv.height = SH;
@@ -195,13 +195,13 @@ window.XSH.createSignage = function (gl) {
     c.fillStyle = '#ffe588';
     c.font = 'bold 26px "Microsoft YaHei", sans-serif';
     c.textAlign = 'center';
-    c.fillText('广西民族大学相思湖学院', x + w / 2, y + 72);
+    c.fillText('南宁数字科技学院', x + w / 2, y + 72);
     c.fillStyle = '#ffffff';
     c.font = 'bold 22px "Microsoft YaHei", sans-serif';
     c.fillText('开创教育无限可能', x + w / 2, y + 132);
     c.fillStyle = '#b4e4ff';
     c.font = '15px "Microsoft YaHei", sans-serif';
-    c.fillText('七坡林场生态校园 · 共享电驴 · 光明顶', x + w / 2, y + 186);
+    c.fillText('七坡林场生态校园 · 共享电驴 · 青春记忆馆', x + w / 2, y + 186);
   });
 
   // 5a. 旧校门（二号校门）双侧喜庆红底白字竖幅：向数科出发 / 建卓越大学（实拍图 1）
@@ -266,9 +266,9 @@ window.XSH.createSignage = function (gl) {
     c.strokeStyle = '#9aa0a6';
     c.lineWidth = 3;
     c.strokeRect(x + 2, y + 2, w - 4, h - 4);
-    const chars = Array.from('广西民族大学相思湖学院');
+    const chars = Array.from('南宁数字科技学院');
     const step = (h - 16) / chars.length;
-    c.font = 'bold 11px "KaiTi", "STKaiti", "SimSun", serif';
+    c.font = 'bold 13px "KaiTi", "STKaiti", "SimSun", serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillStyle = '#1f2328';
@@ -288,21 +288,21 @@ window.XSH.createSignage = function (gl) {
     const ox = col * 73;
     const oy = 640;
     reg(id, ox, oy, vw, vh, (c, x, y, w, h) => {
-      c.fillStyle = '#e5d4b6';
+      c.fillStyle = '#ebe0cb';
       c.fillRect(x, y, w, h);
-      c.strokeStyle = '#c2a981';
+      c.strokeStyle = '#c8b28e';
       c.lineWidth = 3;
       c.strokeRect(x + 2, y + 2, w - 4, h - 4);
       const chars = Array.from(txt);
-      const step = Math.min(72, (h - 36) / chars.length);
+      const step = Math.min(76, (h - 32) / chars.length);
       const startY = y + (h - step * chars.length) * 0.5 + step * 0.5;
-      c.font = 'bold ' + (chars.length <= 2 ? 48 : 40) + 'px "KaiTi", "STKaiti", "Microsoft YaHei", serif';
+      c.font = 'bold ' + (chars.length <= 2 ? 52 : 40) + 'px "KaiTi", "STKaiti", "FangSong", "Microsoft YaHei", serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       chars.forEach((ch, ci) => {
-        c.fillStyle = '#3a2714';
-        c.fillText(ch, x + w / 2 + 1.5, startY + ci * step + 1.5);
-        c.fillStyle = '#5c3c1e';
+        c.fillStyle = 'rgba(40, 28, 16, 0.35)';
+        c.fillText(ch, x + w / 2 + 2.0, startY + ci * step + 2.0);
+        c.fillStyle = '#241e18';
         c.fillText(ch, x + w / 2, startY + ci * step);
       });
     });
@@ -735,7 +735,7 @@ window.XSH.createSignage = function (gl) {
     c.fillText('416 · 作者窝', x + w * 0.5, y + h * 0.38);
     c.fillStyle = '#d4c3a3';
     c.font = '18px "Microsoft YaHei", sans-serif';
-    c.fillText('相思湖学院 online 秘密基地', x + w * 0.5, y + h * 0.74);
+    c.fillText('数科院 online 秘密基地', x + w * 0.5, y + h * 0.74);
   });
 
   // 41#-42# 大房间室内铭牌
@@ -1133,7 +1133,7 @@ window.XSH.createSignage = function (gl) {
     c.shadowBlur = 8;
     c.fillStyle = '#fff9e6';
     c.font = 'bold 40px "Microsoft YaHei", "SimHei", sans-serif';
-    c.fillText('相院商业街 · 青春商场', x + w * 0.5, y + h * 0.42);
+    c.fillText('数科院商业街 · 青春商场', x + w * 0.5, y + h * 0.42);
     c.shadowBlur = 0;
     c.fillStyle = '#ffe4a8';
     c.font = 'bold 15px "Microsoft YaHei", sans-serif';
@@ -1164,7 +1164,7 @@ window.XSH.createSignage = function (gl) {
   regShopSign('shop_esports', 346, 3262, '#1d1038', '#331a66', '#b86bff', '青春电竞馆 · 网咖', 'ESPORTS ARENA · HIGH-FPS GAMING', '#82e6ff');
   regShopSign('shop_snacks', 684, 3262, '#d43c1a', '#f2741f', '#fff0a6', '零食百货 · 文创馆', 'CAMPUS SNACKS & LIFESTYLE STORE', '#fff2b3');
   regShopSign('shop_cinema', 8, 3328, '#2b0d26', '#5e1446', '#ff7ae5', '2F 青春影院 · KTV', 'PRIVATE CINEMA & MUSIC LOUNGE', '#ffb8f0');
-  regShopSign('shop_bookbar', 346, 3328, '#1b2b3a', '#2b475e', '#ffd479', '2F 相院书吧 · 桌游', 'BOOK CAFE & BOARD GAME STUDIO', '#ffe5a3');
+  regShopSign('shop_bookbar', 346, 3328, '#1b2b3a', '#2b475e', '#ffd479', '2F 数科院书吧 · 桌游', 'BOOK CAFE & BOARD GAME STUDIO', '#ffe5a3');
 
   // 27. 校园整活红色大横幅布条（挂在商业街与科技楼正门！）
   reg('banner_not_open', 8, 3392, 1008, 58, (c, x, y, w, h) => {
@@ -1247,10 +1247,10 @@ window.XSH.createSignage = function (gl) {
     c.beginPath(); c.arc(x + 34, y + 40, 8, 0, Math.PI * 2); c.fill();
     c.textAlign = 'left'; c.textBaseline = 'middle';
     c.fillStyle = '#ffffff';
-    c.font = 'bold 13px "Microsoft YaHei", sans-serif';
-    c.fillText('广西民族大学相思湖学院', x + 56, y + 32);
-    c.font = 'bold 14px "Microsoft YaHei", sans-serif';
-    c.fillText('南宁数字科技学院（筹）', x + 56, y + 50);
+    c.font = 'bold 15px "Microsoft YaHei", sans-serif';
+    c.fillText('南宁数字科技学院', x + 56, y + 32);
+    c.font = 'bold 12px "Microsoft YaHei", sans-serif';
+    c.fillText('数科院 online · 专业云桌面', x + 56, y + 50);
     c.fillStyle = '#123456';
     c.font = 'bold 12px "KaiTi", "Microsoft YaHei", serif';
     c.fillText('向 数 科 出 发    建 卓 越 大 学', x + 22, y + 78);
@@ -1278,7 +1278,7 @@ window.XSH.createSignage = function (gl) {
     c.beginPath(); c.arc(px + 22, py + 21, 11, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#ffffff';
     c.font = 'bold 11px "Microsoft YaHei", sans-serif';
-    c.fillText('相院云桌面 · 已登录', px + 40, py + 21);
+    c.fillText('数科院云桌面 · 已登录', px + 40, py + 21);
     for (let r = 0; r < 3; r++) {
       for (let col = 0; col < 3; col++) {
         c.fillStyle = (r + col) % 2 === 0 ? '#5c94e8' : '#e06c75';
@@ -1387,7 +1387,7 @@ window.XSH.createSignage = function (gl) {
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = '#f2f7f4';
     c.font = 'bold 26px "Microsoft YaHei", sans-serif';
-    c.fillText('广西民族大学相思湖学院 · 今日课程', x + w * 0.5, y + 34);
+    c.fillText('南宁数字科技学院 · 今日课程', x + w * 0.5, y + 34);
     c.fillStyle = '#ffe58a';
     c.font = 'bold 18px "Microsoft YaHei", sans-serif';
     c.fillText('早八点名签到中 · 请保持手机静音  ∫ f(x)dx = F(b)-F(a)', x + w * 0.5, y + 72);
@@ -1579,6 +1579,333 @@ window.XSH.createSignage = function (gl) {
     c.fillText('吉星 · 图书馆大厅', x + w * 0.5, y + 40);
     c.fillStyle = '#ffe284'; c.font = 'bold 14px "Microsoft YaHei", sans-serif';
     c.fillText('按 [E] 进入沉浸式自习阅览', x + w * 0.5, y + 82);
+  });
+
+  // 39. 综合楼(吉美) & 六教实验楼(吉芯) 新增 7 大实景实验室入口门牌（y=4612..4992）
+  function regLabDoor(id, sx, sy, bg0, bg1, accent, title, sub) {
+    reg(id, sx, sy, 328, 108, (c, x, y, w, h) => {
+      const g = c.createLinearGradient(x, y, x + w, y + h);
+      g.addColorStop(0, bg0); g.addColorStop(1, bg1);
+      c.fillStyle = g; c.fillRect(x, y, w, h);
+      c.strokeStyle = accent; c.lineWidth = 4; c.strokeRect(x + 5, y + 5, w - 10, h - 10);
+      c.fillStyle = accent; c.fillRect(x + 12, y + 12, 6, h - 24);
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = '#ffffff';
+      const fs = title.length >= 11 ? 22 : 25;
+      c.font = 'bold ' + fs + 'px "Microsoft YaHei", sans-serif';
+      c.fillText(title, x + w * 0.5 + 3, y + h * 0.38);
+      c.fillStyle = accent;
+      c.font = 'bold 14px "Microsoft YaHei", sans-serif';
+      c.fillText(sub, x + w * 0.5 + 3, y + h * 0.74);
+    });
+  }
+  regLabDoor('door_supercompute', 8,   4612, '#13163b', '#272674', '#7ce7ff', '吉美 · 超算中心实验室', '按 [E] 进入蓝紫巨幕超算大厅');
+  regLabDoor('door_vr_mocap',     348, 4612, '#0f2042', '#1d3c78', '#60d6ff', '吉美 · VR与动作捕捉室', '按 [E] 体验数字文旅 VR / 动捕');
+  regLabDoor('door_lang_tech',    688, 4612, '#2d2118', '#4a3524', '#ffd384', '吉美 · 语言科技实验室', '按 [E] 进入 AI 语言科技中心');
+  regLabDoor('door_biz_hci',      8,   4728, '#16293d', '#244663', '#8be8ff', '吉美 · 人机交互与商科室', '按 [E] 进入双屏交互分析机房');
+  regLabDoor('door_auto_sim',     348, 4728, '#0c2745', '#154b7e', '#58e1ff', '吉芯 · 智能汽车仿真室', '按 [E] 体验三联屏驾驶与无人车');
+  regLabDoor('door_ind_iot',      688, 4728, '#1b2633', '#2d3f54', '#ffad52', '吉芯 · 工业互联网实验室', '按 [E] 参观六轴机械臂与 AGV');
+  regLabDoor('door_carbon_net',   8,   4844, '#0f3028', '#195443', '#7ff5a2', '吉芯 · 碳中和与网联安全', '按 [E] 进入储能微电网/网安室');
+
+  // 吉星图书馆两翼顶部横向书法牌（还原 2026 实拍图：暖砂岩底 + 深墨「吉星」横排书法）
+  reg('h_jixing', 348, 4844, 280, 108, (c, x, y, w, h) => {
+    c.fillStyle = '#ece1cc'; c.fillRect(x, y, w, h);
+    c.strokeStyle = '#cbb692'; c.lineWidth = 3; c.strokeRect(x + 2, y + 2, w - 4, h - 4);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = 'bold 62px "KaiTi", "STKaiti", "FangSong", serif';
+    c.fillStyle = 'rgba(40,28,16,0.30)';
+    c.fillText('吉   星', x + w * 0.5 + 2, y + h * 0.52 + 2);
+    c.fillStyle = '#221c16';
+    c.fillText('吉   星', x + w * 0.5, y + h * 0.52);
+  });
+
+  // 青春记忆馆（光明顶）门前实拍景牌
+  reg('sign_youth_hall', 636, 4844, 380, 148, (c, x, y, w, h) => {
+    const g = c.createLinearGradient(x, y, x + w, y + h);
+    g.addColorStop(0, '#0f2744'); g.addColorStop(0.55, '#194575'); g.addColorStop(1, '#123052');
+    c.fillStyle = g; c.fillRect(x, y, w, h);
+    c.strokeStyle = '#f5d27a'; c.lineWidth = 4; c.strokeRect(x + 6, y + 6, w - 12, h - 12);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffe99c';
+    c.font = 'bold 38px "KaiTi", "STKaiti", "Microsoft YaHei", serif';
+    c.fillText('青 春 记 忆 馆', x + w * 0.5, y + 48);
+    c.fillStyle = '#ffffff';
+    c.font = 'bold 16px "Microsoft YaHei", sans-serif';
+    c.fillText('南宁数字科技学院 · 光明顶山巅地标', x + w * 0.5, y + 92);
+    c.fillStyle = '#a5d8ff';
+    c.font = '13px "Microsoft YaHei", sans-serif';
+    c.fillText('YOUTH MEMORY PAVILION · ALT +51.5M', x + w * 0.5, y + 122);
+  });
+
+  // 40. 6 大新增实景实验室内部巨幕/展墙/机柜高清纹理（y=5000..6120）
+  // 40a. 超算中心实验室弧形巨幕大屏
+  reg('lab_super_main', 8, 5000, 500, 160, (c, x, y, w, h) => {
+    const g = c.createLinearGradient(x, y, x + w, y + h);
+    g.addColorStop(0, '#071338'); g.addColorStop(0.5, '#10348c'); g.addColorStop(1, '#1b1d6e');
+    c.fillStyle = g; c.fillRect(x, y, w, h);
+    // 科技网格与数据算力脉冲线
+    c.strokeStyle = 'rgba(80,220,255,0.22)'; c.lineWidth = 1;
+    for (let gx = x + 20; gx < x + w; gx += 28) { c.beginPath(); c.moveTo(gx, y); c.lineTo(gx, y + h); c.stroke(); }
+    for (let gy = y + 20; gy < y + h; gy += 24) { c.beginPath(); c.moveTo(x, gy); c.lineTo(x + w, gy); c.stroke(); }
+    c.strokeStyle = '#38e8ff'; c.lineWidth = 2.5;
+    c.beginPath(); c.arc(x + 92, y + 84, 42, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.arc(x + 92, y + 84, 24, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = 'rgba(56,232,255,0.25)'; c.fill();
+    for (let k = 0; k < 6; k++) {
+      c.fillStyle = k % 2 === 0 ? '#5ce1ff' : '#a78bfa';
+      const bh = 24 + ((k * 19) % 44);
+      c.fillRect(x + 360 + k * 20, y + 128 - bh, 12, bh);
+    }
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.shadowColor = '#38bdf8'; c.shadowBlur = 12;
+    c.fillStyle = '#e0f7ff'; c.font = 'bold 26px "Microsoft YaHei", sans-serif';
+    c.fillText('南宁数字科技学院 · 超算中心', x + w * 0.5 + 14, y + 54);
+    c.shadowBlur = 0;
+    c.fillStyle = '#7dd3fc'; c.font = 'bold 14px "Microsoft YaHei", sans-serif';
+    c.fillText('HIGH-PERFORMANCE COMPUTING & AI CLUSTER', x + w * 0.5 + 14, y + 92);
+    c.fillStyle = '#c4b5fd'; c.font = '13px "Microsoft YaHei", sans-serif';
+    c.fillText('实时算力负载 92.4% · GPU 集群在线 · 科研大模型训推中', x + w * 0.5 + 14, y + 124);
+  });
+
+  // 40b. 超算中心侧墙「服务面向」科技展板
+  reg('lab_super_side', 516, 5000, 500, 160, (c, x, y, w, h) => {
+    c.fillStyle = '#091432'; c.fillRect(x, y, w, h);
+    c.strokeStyle = '#38d9ff'; c.lineWidth = 3; c.strokeRect(x + 6, y + 6, w - 12, h - 12);
+    c.fillStyle = '#7ce8ff'; c.font = 'bold 20px "Microsoft YaHei", sans-serif';
+    c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.fillText('服务面向 · 算力赋能', x + 22, y + 32);
+    const cards = ['人工智能训练', '数字孪生仿真', '大数据可视化', '智慧文旅渲染'];
+    cards.forEach((t, i) => {
+      const cx = x + 18 + i * 118;
+      c.fillStyle = 'rgba(30,78,168,0.55)'; c.fillRect(cx, y + 58, 108, 82);
+      c.strokeStyle = '#56d8ff'; c.lineWidth = 2; c.strokeRect(cx, y + 58, 108, 82);
+      c.fillStyle = '#ffffff'; c.font = 'bold 13px "Microsoft YaHei", sans-serif'; c.textAlign = 'center';
+      c.fillText(t, cx + 54, y + 92);
+      c.fillStyle = '#7ef2ff'; c.font = '11px "Microsoft YaHei", sans-serif';
+      c.fillText('ONLINE ●', cx + 54, y + 120);
+    });
+  });
+
+  // 40c. VR 实验室蓝光「数字文旅」巨屏
+  reg('lab_vr_wall', 8, 5168, 500, 160, (c, x, y, w, h) => {
+    const g = c.createLinearGradient(x, y, x + w, y);
+    g.addColorStop(0, '#0a1e4d'); g.addColorStop(0.5, '#194fb5'); g.addColorStop(1, '#2d2880');
+    c.fillStyle = g; c.fillRect(x, y, w, h);
+    c.strokeStyle = '#60e6ff'; c.lineWidth = 4; c.strokeRect(x + 5, y + 5, w - 10, h - 10);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.shadowColor = '#38d9ff'; c.shadowBlur = 12;
+    c.fillStyle = '#ffffff'; c.font = 'bold 34px "Microsoft YaHei", sans-serif';
+    c.fillText('数 字 文 旅 · VR 实 验 室', x + w * 0.5, y + 58);
+    c.shadowBlur = 0;
+    c.fillStyle = '#9be8ff'; c.font = 'bold 16px "Microsoft YaHei", sans-serif';
+    c.fillText('南宁数字科技学院 · 沉浸式虚拟现实与交互体验中心', x + w * 0.5, y + 108);
+    c.fillStyle = '#fde68a'; c.font = '13px "Microsoft YaHei", sans-serif';
+    c.fillText('XR HEADSET READY · 6-DOF TRACKING · 8K STEREO RENDER', x + w * 0.5, y + 138);
+  });
+
+  // 40d. 动作捕捉实验室实时骨骼追踪大屏
+  reg('lab_mocap_screen', 516, 5168, 500, 160, (c, x, y, w, h) => {
+    c.fillStyle = '#10141c'; c.fillRect(x, y, w, h);
+    c.strokeStyle = '#475569'; c.lineWidth = 4; c.strokeRect(x + 4, y + 4, w - 8, h - 8);
+    // 左屏：光学骨骼实时追踪网格
+    c.fillStyle = '#182230'; c.fillRect(x + 14, y + 14, 226, 132);
+    c.strokeStyle = '#22d3ee'; c.lineWidth = 3;
+    const sx = x + 126, sy = y + 40;
+    c.beginPath(); c.arc(sx, sy, 10, 0, Math.PI * 2); c.stroke();
+    c.beginPath();
+    c.moveTo(sx, sy + 10); c.lineTo(sx, sy + 52);
+    c.moveTo(sx - 28, sy + 24); c.lineTo(sx + 28, sy + 24);
+    c.moveTo(sx, sy + 52); c.lineTo(sx - 18, sy + 92);
+    c.moveTo(sx, sy + 52); c.lineTo(sx + 18, sy + 92);
+    c.stroke();
+    c.fillStyle = '#4ade80'; c.font = 'bold 11px monospace'; c.textAlign = 'left';
+    c.fillText('OPTITRACK 120FPS · 24 MARKERS', x + 22, y + 134);
+    // 右屏：校名与动作捕捉数字人
+    c.fillStyle = '#1e3a5f'; c.fillRect(x + 256, y + 14, 230, 132);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffffff'; c.font = 'bold 18px "Microsoft YaHei", sans-serif';
+    c.fillText('南宁数字科技学院', x + 371, y + 54);
+    c.fillStyle = '#7dd3fc'; c.font = 'bold 16px "Microsoft YaHei", sans-serif';
+    c.fillText('动作捕捉实验室', x + 371, y + 88);
+    c.fillStyle = '#fde68a'; c.font = '12px "Microsoft YaHei", sans-serif';
+    c.fillText('MOTION CAPTURE STUDIO', x + 371, y + 118);
+  });
+
+  // 40e. 智能汽车实验室发光展板（「智能汽车实验室 · AI赋能科技」）
+  reg('lab_auto_banner', 8, 5336, 500, 160, (c, x, y, w, h) => {
+    const g = c.createLinearGradient(x, y, x + w, y);
+    g.addColorStop(0, '#0a254e'); g.addColorStop(0.5, '#1355a8'); g.addColorStop(1, '#092d5e');
+    c.fillStyle = g; c.fillRect(x, y, w, h);
+    c.strokeStyle = '#60d8ff'; c.lineWidth = 4; c.strokeRect(x + 5, y + 5, w - 10, h - 10);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffffff'; c.font = 'bold 34px "Microsoft YaHei", sans-serif';
+    c.fillText('智能汽车实验室 · AI 赋能科技', x + w * 0.5, y + 56);
+    c.fillStyle = '#7ee8ff'; c.font = 'bold 16px "Microsoft YaHei", sans-serif';
+    c.fillText('自动驾驶沙盘实训 · 六自由度驾驶仿真 · ROS 智能网联小车', x + w * 0.5, y + 106);
+    c.fillStyle = '#cbd5e1'; c.font = '12px "Microsoft YaHei", sans-serif';
+    c.fillText('NANNING UNIVERSITY OF DIGITAL TECHNOLOGY · AUTONOMOUS DRIVING LAB', x + w * 0.5, y + 138);
+  });
+
+  // 40f. 三联曲面驾驶仿真显示器画面（实拍高速公路+自动驾驶感知框）
+  reg('lab_auto_cockpit', 516, 5336, 500, 160, (c, x, y, w, h) => {
+    const sky = c.createLinearGradient(x, y, x, y + 85);
+    sky.addColorStop(0, '#3888d6'); sky.addColorStop(1, '#b8dcf5');
+    c.fillStyle = sky; c.fillRect(x, y, w, 85);
+    c.fillStyle = '#475569'; c.fillRect(x, y + 85, w, 75);
+    // 透视车道线
+    c.strokeStyle = '#fde047'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(x + 210, y + 85); c.lineTo(x + 80, y + 160); c.stroke();
+    c.beginPath(); c.moveTo(x + 290, y + 85); c.lineTo(x + 420, y + 160); c.stroke();
+    c.strokeStyle = '#22d3ee'; c.lineWidth = 2;
+    c.strokeRect(x + 215, y + 66, 70, 44);
+    c.fillStyle = '#22d3ee'; c.font = 'bold 12px monospace'; c.textAlign = 'left';
+    c.fillText('LIDAR: 24.5m  SPEED: 62 KM/H  L4 AUTO', x + 16, y + 24);
+    c.fillStyle = '#4ade80';
+    c.fillText('LANE KEEP: ACTIVE  ●  SLAM OK', x + 16, y + 146);
+  });
+
+  // 40g. 工业互联网实验室展墙（「工业互联网简史 · 工作站功能简介」）
+  reg('lab_iot_history', 8, 5504, 500, 160, (c, x, y, w, h) => {
+    c.fillStyle = '#182434'; c.fillRect(x, y, w, h);
+    c.fillStyle = '#24364d'; c.fillRect(x + 12, y + 12, w - 24, 48);
+    c.strokeStyle = '#fb923c'; c.lineWidth = 3; c.strokeRect(x + 5, y + 5, w - 10, h - 10);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffffff'; c.font = 'bold 28px "Microsoft YaHei", sans-serif';
+    c.fillText('工业互联网实验室 · 智能制造工作站', x + w * 0.5, y + 36);
+    const items = ['CHAIFU 六轴机械臂', 'AGV 移动复合机器人', 'PLC 工业总线产线', '数字孪生监控平台'];
+    items.forEach((it, i) => {
+      const bx = x + 14 + i * 120;
+      c.fillStyle = '#0f172a'; c.fillRect(bx, y + 72, 112, 74);
+      c.strokeStyle = i === 1 ? '#fb923c' : '#38bdf8'; c.lineWidth = 2; c.strokeRect(bx, y + 72, 112, 74);
+      c.fillStyle = '#e2e8f0'; c.font = 'bold 12px "Microsoft YaHei", sans-serif';
+      c.fillText(it, bx + 56, y + 100);
+      c.fillStyle = '#4ade80'; c.font = '11px monospace';
+      c.fillText('RUN ● 100%', bx + 56, y + 128);
+    });
+  });
+
+  // 40h. 碳中和能源互联网与网联安全展板
+  reg('lab_carbon_panel', 516, 5504, 500, 160, (c, x, y, w, h) => {
+    const g = c.createLinearGradient(x, y, x + w, y + h);
+    g.addColorStop(0, '#0c2c24'); g.addColorStop(0.5, '#134e3e'); g.addColorStop(1, '#0e364a');
+    c.fillStyle = g; c.fillRect(x, y, w, h);
+    c.strokeStyle = '#4ade80'; c.lineWidth = 4; c.strokeRect(x + 5, y + 5, w - 10, h - 10);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffffff'; c.font = 'bold 27px "Microsoft YaHei", sans-serif';
+    c.fillText('碳中和能源互联网 · 车联网安全中心', x + w * 0.5, y + 50);
+    c.fillStyle = '#86efac'; c.font = 'bold 15px "Microsoft YaHei", sans-serif';
+    c.fillText('光伏微电网储能柜群 · 智能配电仿真 · 车联网通信与信息安全', x + w * 0.5, y + 98);
+    c.fillStyle = '#a5f3fc'; c.font = '13px monospace';
+    c.fillText('PV OUTPUT: 128.4 kW  |  SOC: 96%  |  V2X SECURITY: PROTECTED', x + w * 0.5, y + 134);
+  });
+
+  // 40i. 人机工程智能交互 & 商科大数据大屏
+  reg('lab_hci_screen', 8, 5672, 500, 160, (c, x, y, w, h) => {
+    const g = c.createLinearGradient(x, y, x + w, y);
+    g.addColorStop(0, '#0f1f38'); g.addColorStop(1, '#1e3a5f');
+    c.fillStyle = g; c.fillRect(x, y, w, h);
+    c.strokeStyle = '#60a5fa'; c.lineWidth = 3; c.strokeRect(x + 5, y + 5, w - 10, h - 10);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffffff'; c.font = 'bold 26px "Microsoft YaHei", sans-serif';
+    c.fillText('人机工程智能交互 · 商科大数据实验室', x + w * 0.5, y + 46);
+    c.fillStyle = '#93c5fd'; c.font = '14px "Microsoft YaHei", sans-serif';
+    c.fillText('眼动脑电交互分析 · 金融量化建模 · 双屏协同仿真教学', x + w * 0.5, y + 84);
+    // 底部实时折线图
+    c.strokeStyle = '#34d399'; c.lineWidth = 3;
+    c.beginPath();
+    const pts = [132, 118, 125, 108, 114, 100, 106, 94, 104, 96];
+    pts.forEach((py, i) => {
+      const px = x + 40 + i * 46;
+      if (i === 0) c.moveTo(px, y + py); else c.lineTo(px, y + py);
+    });
+    c.stroke();
+  });
+
+  // 40j. 语言科技实验室智慧大屏
+  reg('lab_lang_screen', 516, 5672, 500, 160, (c, x, y, w, h) => {
+    const g = c.createLinearGradient(x, y, x + w, y + h);
+    g.addColorStop(0, '#1e293b'); g.addColorStop(1, '#334155');
+    c.fillStyle = g; c.fillRect(x, y, w, h);
+    c.strokeStyle = '#fbbf24'; c.lineWidth = 3; c.strokeRect(x + 5, y + 5, w - 10, h - 10);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#fef3c7'; c.font = 'bold 30px "Microsoft YaHei", sans-serif';
+    c.fillText('语言科技实验室 · AI 智慧语料库', x + w * 0.5, y + 54);
+    c.fillStyle = '#e2e8f0'; c.font = 'bold 15px "Microsoft YaHei", sans-serif';
+    c.fillText('东盟多语种智能同传 · 语音识别与大语言模型实训空间', x + w * 0.5, y + 102);
+    c.fillStyle = '#93c5fd'; c.font = '13px "Microsoft YaHei", sans-serif';
+    c.fillText('ZH ⇄ EN ⇄ VI ⇄ TH ⇄ MS · REALTIME NEURAL TRANSLATION', x + w * 0.5, y + 136);
+  });
+
+  // 40k. 语言科技实验室 AI 交互立屏
+  reg('lab_lang_kiosk', 8, 5840, 220, 280, (c, x, y, w, h) => {
+    const g = c.createLinearGradient(x, y, x, y + h);
+    g.addColorStop(0, '#0b2a66'); g.addColorStop(0.6, '#1a56bd'); g.addColorStop(1, '#0d1f47');
+    c.fillStyle = g; c.fillRect(x, y, w, h);
+    c.strokeStyle = '#7dd3fc'; c.lineWidth = 4; c.strokeRect(x + 4, y + 4, w - 8, h - 8);
+    c.fillStyle = '#bae6fd'; c.beginPath(); c.arc(x + w * 0.5, y + 96, 42, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#1e3a8a'; c.beginPath(); c.arc(x + w * 0.5 - 14, y + 92, 6, 0, Math.PI * 2); c.arc(x + w * 0.5 + 14, y + 92, 6, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#1e3a8a'; c.lineWidth = 3; c.beginPath(); c.arc(x + w * 0.5, y + 102, 16, 0.2, Math.PI - 0.2); c.stroke();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffffff'; c.font = 'bold 20px "Microsoft YaHei", sans-serif';
+    c.fillText('AI 语音助手', x + w * 0.5, y + 178);
+    c.fillStyle = '#fde68a'; c.font = 'bold 13px "Microsoft YaHei", sans-serif';
+    c.fillText('数科院语言科技中心', x + w * 0.5, y + 214);
+    c.fillStyle = '#7dd3fc'; c.font = '12px "Microsoft YaHei", sans-serif';
+    c.fillText('点击语音交互 ●', x + w * 0.5, y + 248);
+  });
+
+  // 40l. 语言科技实验室实木通顶书架展示墙纹理
+  reg('lab_wood_shelf', 240, 5840, 480, 280, (c, x, y, w, h) => {
+    c.fillStyle = '#7c4c28'; c.fillRect(x, y, w, h);
+    const cols = 4, rows = 4;
+    const cw = (w - 20) / cols, rh = (h - 20) / rows;
+    const itemCols = ['#e8dfd1', '#d97706', '#2563eb', '#dc2626', '#f59e0b', '#059669', '#f8fafc', '#9333ea'];
+    for (let r = 0; r < rows; r++) {
+      for (let col = 0; col < cols; col++) {
+        const nx = x + 10 + col * cw + 4, ny = y + 10 + r * rh + 4;
+        const nw = cw - 8, nh = rh - 8;
+        c.fillStyle = '#5a3418'; c.fillRect(nx, ny, nw, nh);
+        // 暖色射灯顶晕
+        c.fillStyle = 'rgba(255,220,145,0.22)'; c.fillRect(nx, ny, nw, 12);
+        // 书籍/奖杯/工艺摆件
+        let bx = nx + 6;
+        for (let k = 0; k < 6 && bx < nx + nw - 12; k++) {
+          const bw = 8 + ((r * 5 + col * 3 + k * 7) % 10);
+          const bh = nh * (0.55 + ((r + col + k) % 4) * 0.09);
+          c.fillStyle = itemCols[(r * 7 + col * 5 + k) % itemCols.length];
+          c.fillRect(bx, ny + nh - bh - 2, bw - 2, bh);
+          bx += bw + 1;
+        }
+      }
+    }
+  });
+
+  // 40m. 碳中和储能与能源互联网机柜正面板纹理（实拍金属灰柜门 + 液晶监控表 + 指示灯）
+  reg('lab_rack_front', 732, 5840, 280, 280, (c, x, y, w, h) => {
+    c.fillStyle = '#cbd2d9'; c.fillRect(x, y, w, h);
+    c.strokeStyle = '#64748b'; c.lineWidth = 5; c.strokeRect(x + 4, y + 4, w - 8, h - 8);
+    // 顶部品牌铭牌与状态灯
+    c.fillStyle = '#1e293b'; c.fillRect(x + 20, y + 18, w - 40, 34);
+    c.fillStyle = '#38bdf8'; c.font = 'bold 14px "Microsoft YaHei", sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('能源互联网微电网柜', x + w * 0.5, y + 35);
+    // 三色运行指示灯
+    const leds = ['#22c55e', '#22c55e', '#eab308', '#38bdf8'];
+    leds.forEach((lc, i) => {
+      c.fillStyle = lc; c.beginPath(); c.arc(x + 50 + i * 26, y + 74, 6, 0, Math.PI * 2); c.fill();
+    });
+    // 数字监控触摸屏
+    c.fillStyle = '#0f172a'; c.fillRect(x + 28, y + 96, w - 56, 72);
+    c.strokeStyle = '#38bdf8'; c.lineWidth = 2; c.strokeRect(x + 28, y + 96, w - 56, 72);
+    c.fillStyle = '#4ade80'; c.font = 'bold 13px monospace';
+    c.fillText('380V  50.0Hz  PF 0.99', x + w * 0.5, y + 122);
+    c.fillStyle = '#7dd3fc';
+    c.fillText('GRID SYNC: NORMAL', x + w * 0.5, y + 148);
+    // 下部百叶散热栅格
+    c.fillStyle = '#475569';
+    for (let ly = y + 188; ly < y + 256; ly += 10) {
+      c.fillRect(x + 30, ly, w - 60, 4);
+    }
   });
 
   const tex = gl.createTexture();
