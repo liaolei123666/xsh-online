@@ -810,6 +810,11 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
         const [tlx, tlz] = lPt(50.58, tLatC);
         addBox(verts, tlx, baseY + 22.22, tlz, tW + 1.4, 0.16, 0.14, L_YAW, goldLed, [7, 1.38]);
         addBox(verts, tlx, baseY + 20.08, tlz, tW + 1.5, 0.14, 0.14, L_YAW, goldLed, [7, 1.28]);
+        // 2026实拍还原：图书馆两翼前塔顶檐横排书法大字「吉星」
+        if (signage) {
+          const [jx, jz] = lPt(50.45, tLatC);
+          signage.addSignQuad(jx, baseY + 21.20, jz, 5.2, 1.45, L_NWX, L_NWZ, 'h_jixing', 0.12);
+        }
         // 塔楼正面左右包角 + 壁柱「通高竖向暖金 LED 灯条」（从 20m 檐口笔直亮到地面，夜间轮廓璀璨挺拔！）
         for (const vLat of [tLat0 + 0.15, tLatC, tLat1 - 0.15]) {
           const [vlx, vlz] = lPt(50.28, vLat);
@@ -1607,51 +1612,117 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
     addBox(verts, sideWalkP[0], rearBot, sideWalkP[2], 2.2, (psTopY + 0.15) - rearBot, 21.5, yaw, stone, [6, 0]);
     addWalkRamp(toW(6.2, 0, -10.5)[0], toW(6.2, 0, -10.5)[2], psTopY + 0.04, toW(6.2, 0, 9.8)[0], toW(6.2, 0, 9.8)[2], rearTopY + 0.04, 1.3, false);
 
+    // 2b) 青春记忆馆 1:1 实拍五重尖拱立面（含标志性中央垂直采光缝隙！对照实拍图 14fb27de / f0e756ff）
     for (let layer = 0; layer < 5; layer++) {
       const lz = -7.0 + layer * 0.72;
-      const w = 7.6 - layer * 0.78;
-      const hEave = 7.8 - layer * 0.55;
-      const hPeak = 14.2 - layer * 0.95;
-      const thick = 0.42;
+      const w = 7.8 - layer * 0.80;
+      const hEave = 8.0 - layer * 0.56;
+      const hPeak = 14.6 - layer * 0.96;
+      const thick = 0.44;
+      const slitHalf = 0.085; // 中央标志性贯穿缝隙
       const col = layer % 2 === 0 ? white : shadeW;
       const lP = toW(-w * 0.44, 0.8, lz), rP = toW(w * 0.44, 0.8, lz);
       addBox(verts, lP[0], baseY + 0.8, lP[2], w * 0.22, hEave, thick, yaw, col, [0, 0]);
       addBox(verts, rP[0], baseY + 0.8, rP[2], w * 0.22, hEave, thick, yaw, col, [0, 0]);
-      const pL = toW(-w * 0.55, 0.8 + hEave * 0.86, lz), pR = toW(w * 0.55, 0.8 + hEave * 0.86, lz), pT = toW(0, 0.8 + hPeak, lz);
-      const pLB = toW(-w * 0.55, 0.8 + hEave * 0.86, lz + thick), pRB = toW(w * 0.55, 0.8 + hEave * 0.86, lz + thick), pTB = toW(0, 0.8 + hPeak, lz + thick);
-      tri(verts, pL, pR, pT, [-sa, 0.1, -ca], col, col, white, [0, 0], [0, 0], [0, 0], [0, 0]);
-      tri(verts, pRB, pLB, pTB, [sa, 0.1, ca], shadeW, shadeW, white, [0, 0], [0, 0], [0, 0], [0, 0]);
-      quad(verts, pL, pT, pTB, pLB, [-ca, 0.5, -sa], white, [0, 0]);
-      quad(verts, pT, pR, pRB, pTB, [ca, 0.5, sa], shadeW, [0, 0]);
+      // 左右对称尖顶山花（中缝留空 0.17m，精准复刻实拍阳光透缝剪影！）
+      const yBase = 0.8 + hEave * 0.85, yTop = 0.8 + hPeak;
+      const pL = toW(-w * 0.55, yBase, lz), pTL = toW(-slitHalf, yTop, lz), pML = toW(-slitHalf, yBase + (yTop - yBase) * 0.36, lz);
+      const pLB = toW(-w * 0.55, yBase, lz + thick), pTLB = toW(-slitHalf, yTop, lz + thick), pMLB = toW(-slitHalf, yBase + (yTop - yBase) * 0.36, lz + thick);
+      const pR = toW(w * 0.55, yBase, lz), pTR = toW(slitHalf, yTop, lz), pMR = toW(slitHalf, yBase + (yTop - yBase) * 0.36, lz);
+      const pRB = toW(w * 0.55, yBase, lz + thick), pTRB = toW(slitHalf, yTop, lz + thick), pMRB = toW(slitHalf, yBase + (yTop - yBase) * 0.36, lz + thick);
+      // 左翼山花
+      tri(verts, pL, pML, pTL, [-sa, 0.1, -ca], col, col, white, [0, 0], [0, 0], [0, 0], [0, 0]);
+      tri(verts, pMLB, pLB, pTLB, [sa, 0.1, ca], shadeW, shadeW, white, [0, 0], [0, 0], [0, 0], [0, 0]);
+      quad(verts, pL, pTL, pTLB, pLB, [-ca, 0.5, -sa], white, [0, 0]);
+      quad(verts, pML, pTL, pTLB, pMLB, [ca, 0, sa], shadeW, [0, 0]);
+      // 右翼山花
+      tri(verts, pMR, pR, pTR, [-sa, 0.1, -ca], col, col, white, [0, 0], [0, 0], [0, 0], [0, 0]);
+      tri(verts, pRB, pMRB, pTRB, [sa, 0.1, ca], shadeW, shadeW, white, [0, 0], [0, 0], [0, 0], [0, 0]);
+      quad(verts, pTR, pR, pRB, pTRB, [ca, 0.5, sa], shadeW, [0, 0]);
+      quad(verts, pTR, pMR, pMRB, pTRB, [-ca, 0, -sa], white, [0, 0]);
     }
-    const naveL = 10.5, naveW = 6.8, eaveH = 5.4, ridgeH = 9.2;
+    // 后部白色坡顶厅体（实拍特征：侧面细密白色竖向格栅肋条 + 厅内通透玻璃护栏！）
+    const naveL = 10.6, naveW = 6.8, eaveH = 5.4, ridgeH = 9.2;
     const z0 = -3.4, z1 = z0 + naveL;
-    for (let k = 0; k <= 8; k++) {
-      const zk = z0 + (k / 8) * naveL;
+    for (let k = 0; k <= 12; k++) {
+      const zk = z0 + (k / 12) * naveL;
       const lp = toW(-naveW * 0.5, 0.8, zk), rp = toW(naveW * 0.5, 0.8, zk);
-      addBox(verts, lp[0], baseY + 0.8, lp[2], 0.34, eaveH, 0.36, yaw, white, [0, 0]);
-      addBox(verts, rp[0], baseY + 0.8, rp[2], 0.34, eaveH, 0.36, yaw, white, [0, 0]);
+      addBox(verts, lp[0], baseY + 0.8, lp[2], 0.28, eaveH, 0.24, yaw, white, [0, 0]);
+      addBox(verts, rp[0], baseY + 0.8, rp[2], 0.28, eaveH, 0.24, yaw, white, [0, 0]);
     }
     quad(verts, toW(-naveW * 0.48, 0.8, z0), toW(-naveW * 0.48, 0.8, z1), toW(-naveW * 0.48, 0.8 + eaveH, z1), toW(-naveW * 0.48, 0.8 + eaveH, z0), [-ca, 0, -sa], shadeW, [0, 0]);
     quad(verts, toW(naveW * 0.48, 0.8, z1), toW(naveW * 0.48, 0.8, z0), toW(naveW * 0.48, 0.8 + eaveH, z0), toW(naveW * 0.48, 0.8 + eaveH, z1), [ca, 0, sa], white, [0, 0]);
     quad(verts, toW(-naveW * 0.52, 0.8 + eaveH, z0), toW(0, 0.8 + ridgeH, z0), toW(0, 0.8 + ridgeH, z1), toW(-naveW * 0.52, 0.8 + eaveH, z1), [-ca * 0.65, 0.76, -sa * 0.65], white, [0, 0]);
     quad(verts, toW(0, 0.8 + ridgeH, z0), toW(naveW * 0.52, 0.8 + eaveH, z0), toW(naveW * 0.52, 0.8 + eaveH, z1), toW(0, 0.8 + ridgeH, z1), [ca * 0.65, 0.76, sa * 0.65], shadeW, [0, 0]);
+    // 厅内暖光与后窗不锈钢玻璃护栏
     const gIn = toW(0, 1.2, -1.5);
-    addBox(verts, gIn[0], baseY + 1.2, gIn[2], 1.2, 4.5, 1.2, yaw, [1.0, 0.88, 0.62], [7, 1.0]);
+    addBox(verts, gIn[0], baseY + 1.2, gIn[2], 1.1, 4.4, 1.1, yaw, [1.0, 0.88, 0.62], [7, 1.0]);
+    const railP = toW(0, 0.8, z1 - 0.35);
+    addBox(verts, railP[0], baseY + 1.72, railP[2], naveW - 0.6, 0.08, 0.08, yaw, [0.78, 0.82, 0.86], [0, 0]);
 
-    // 4) 观景凉亭（统一旋转基准 yaw，加深石砌底座防止跨坡露底，并注册可行走台面）
+    // 2c) 青春记忆馆门前实拍景致：左侧木柱导览牌「青春记忆馆」 + 广场边三块圆润景石 + 右侧草坪天然石桌与3张石凳！
+    const boardP = toW(-6.2, 0, -10.4);
+    const bY = Math.max(psTopY, H(boardP[0], boardP[2]));
+    addBox(verts, boardP[0], bY - 0.8, boardP[2], 0.24, 1.95, 0.24, yaw, [0.58, 0.42, 0.22], [0, 0]);
+    addBox(verts, boardP[0], bY + 1.05, boardP[2], 2.15, 0.92, 0.14, yaw, [0.14, 0.28, 0.46], [0, 0]);
+    if (signage) {
+      const fnX = Math.sin(yaw), fnZ = -Math.cos(yaw);
+      signage.addSignQuad(boardP[0] + fnX * 0.09, bY + 1.50, boardP[2] + fnZ * 0.09, 2.02, 0.80, fnX, fnZ, 'sign_youth_hall', 0.42);
+      signage.addSignQuad(boardP[0] - fnX * 0.09, bY + 1.50, boardP[2] - fnZ * 0.09, 2.02, 0.80, -fnX, -fnZ, 'sign_youth_hall', 0.32);
+    }
+    // 广场前沿三块自然卵石
+    for (const [bx, bz, bw, bh, bd] of [[-1.6, -16.8, 1.4, 0.65, 1.0], [0.8, -17.1, 1.2, 0.56, 0.92], [3.1, -16.7, 1.5, 0.68, 1.05]]) {
+      const bp = toW(bx, 0, bz);
+      addBox(verts, bp[0], psTopY - 0.15, bp[2], bw, bh, bd, yaw + bx * 0.2, [0.58, 0.56, 0.50], [6, 0]);
+    }
+    // 右侧草坪天然石桌 + 3 张石凳
+    const tblP = toW(8.4, 0, -14.2);
+    const tY = H(tblP[0], tblP[2]);
+    addBox(verts, tblP[0], tY - 0.6, tblP[2], 1.25, 1.38, 1.25, yaw, [0.48, 0.46, 0.42], [6, 0]);
+    for (const [ox, oz] of [[-1.15, -0.35], [1.15, -0.25], [0.1, 1.18]]) {
+      const sp = toW(8.4 + ox, 0, -14.2 + oz);
+      const sy = H(sp[0], sp[2]);
+      addBox(verts, sp[0], sy - 0.5, sp[2], 0.62, 0.95, 0.56, yaw + ox, [0.52, 0.50, 0.46], [6, 0]);
+    }
+
+    // 4) 山巅中式六角观景凉亭（1:1 复刻实拍日出图 5124d5af：圆形石台基 + 6根红木亭柱 + 围合美人靠木长椅 + 重檐翘角六角攒尖顶！）
     const pav = toW(-13.5, 0, -4.5);
     const pavY = H(pav[0], pav[2]);
-    const pavBot = Math.min(pavY - 3.4, H(pav[0] - 2.4, pav[2] - 2.4) - 2.5, H(pav[0] + 2.4, pav[2] + 2.4) - 2.5);
-    addBox(verts, pav[0], pavBot, pav[2], 4.8, (pavY + 0.32) - pavBot, 4.8, yaw, [0.68, 0.66, 0.62], [6, 0]);
-    addWalkDeck(pav[0], pav[2], 4.8, 4.8, yaw, pavY + 0.34);
-    for (const [ox, oz] of [[-1.75, -1.75], [1.75, -1.75], [1.75, 1.75], [-1.75, 1.75]]) {
-      const cpX = pav[0] + ox * ca - oz * sa, cpZ = pav[2] + ox * sa + oz * ca;
-      addBox(verts, cpX, pavY + 0.30, cpZ, 0.24, 3.0, 0.24, yaw, [0.36, 0.22, 0.18], [0, 0]);
+    const pavBot = Math.min(pavY - 3.6, H(pav[0] - 2.8, pav[2] - 2.8) - 2.5, H(pav[0] + 2.8, pav[2] + 2.8) - 2.5);
+    const hexR = 2.65;
+    // 圆形/八边石台底座 + 可行走台面
+    addBox(verts, pav[0], pavBot, pav[2], 5.6, (pavY + 0.32) - pavBot, 5.6, yaw, [0.68, 0.66, 0.62], [6, 0]);
+    addBox(verts, pav[0], pavBot, pav[2], 5.6, (pavY + 0.32) - pavBot, 5.6, yaw + Math.PI * 0.25, [0.68, 0.66, 0.62], [6, 0]);
+    addWalkDeck(pav[0], pav[2], 5.6, 5.6, yaw, pavY + 0.34);
+    const timberDk = [0.30, 0.16, 0.12], tileDk = [0.18, 0.20, 0.24], eaveTip = [0.24, 0.26, 0.30];
+    for (let hi = 0; hi < 6; hi++) {
+      const a0 = yaw + (hi / 6) * Math.PI * 2;
+      const a1 = yaw + ((hi + 1) / 6) * Math.PI * 2;
+      const am = (a0 + a1) * 0.5;
+      const px0 = pav[0] + Math.cos(a0) * hexR, pz0 = pav[2] + Math.sin(a0) * hexR;
+      // 亭柱
+      addBox(verts, px0, pavY + 0.30, pz0, 0.22, 3.15, 0.22, a0, timberDk, [0, 0]);
+      // 留出 2 个入口，其余 4 面建美人靠木长椅与护栏
+      if (hi !== 0 && hi !== 3) {
+        const mx = pav[0] + Math.cos(am) * (hexR * 0.86), mz = pav[2] + Math.sin(am) * (hexR * 0.86);
+        addBox(verts, mx, pavY + 0.72, mz, 2.25, 0.10, 0.42, am + Math.PI * 0.5, [0.46, 0.28, 0.16], [0, 0]);
+        addBox(verts, mx, pavY + 1.12, mz, 2.25, 0.12, 0.12, am + Math.PI * 0.5, timberDk, [0, 0]);
+      }
+      // 额枋横梁 + 六角翘角飞檐翼
+      const ex = pav[0] + Math.cos(am) * (hexR * 0.92), ez = pav[2] + Math.sin(am) * (hexR * 0.92);
+      addBox(verts, ex, pavY + 3.10, ez, 2.75, 0.28, 0.24, am + Math.PI * 0.5, timberDk, [0, 0]);
+      const tipX = pav[0] + Math.cos(a0) * (hexR + 0.82), tipZ = pav[2] + Math.sin(a0) * (hexR + 0.82);
+      addBox(verts, tipX, pavY + 3.42, tipZ, 0.55, 0.20, 0.55, a0, eaveTip, [0, 0]);
     }
-    addBox(verts, pav[0], pavY + 3.22, pav[2], 5.5, 0.38, 5.5, yaw, [0.24, 0.26, 0.30], [0, 0]);
-    addBox(verts, pav[0], pavY + 3.60, pav[2], 3.4, 0.42, 3.4, yaw, [0.28, 0.30, 0.34], [0, 0]);
-    addBox(verts, pav[0], pavY + 4.02, pav[2], 0.45, 0.42, 0.45, yaw, [0.95, 0.82, 0.42], [5, 0.9]);
+    // 六角攒尖黛瓦屋顶（3层叠檐 + 宝顶）
+    for (let li = 0; li < 3; li++) {
+      const sz = 6.2 - li * 1.75;
+      const yL = pavY + 3.30 + li * 0.46;
+      addBox(verts, pav[0], yL, pav[2], sz, 0.42, sz * 0.88, yaw, tileDk, [0, 0]);
+      addBox(verts, pav[0], yL, pav[2], sz, 0.42, sz * 0.88, yaw + Math.PI / 3, tileDk, [0, 0]);
+      addBox(verts, pav[0], yL, pav[2], sz, 0.42, sz * 0.88, yaw + (Math.PI * 2) / 3, tileDk, [0, 0]);
+    }
+    addBox(verts, pav[0], pavY + 4.68, pav[2], 0.42, 0.52, 0.42, yaw, [0.95, 0.82, 0.42], [5, 0.9]);
 
     const ring = [toW(-4.8, 0, -8.5), toW(4.8, 0, -8.5), toW(4.8, 0, 8.2), toW(-4.8, 0, 8.2)].map(p => [p[0], p[2]]);
     let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
@@ -1660,7 +1731,7 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
       minz = Math.min(minz, p[1]); maxz = Math.max(maxz, p[1]);
     }
     colliders.push({
-      name: '光明顶(白色尖顶礼堂)', cat: 'landmark', floors: 4, height: 15.0,
+      name: '青春记忆馆（光明顶）', cat: 'landmark', floors: 4, height: 15.0,
       baseY, topY: baseY + 15.0, ring, cx, cz, minx, maxx, minz, maxz
     });
   })(gmdX, gmdY, gmdZ);
@@ -2705,10 +2776,10 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
   const [libLmX, libLmZ] = axPt(34, 0);     // 图书馆 U 形正门广场
   const [gate1LmX, gate1LmZ] = axPt(286, 0); // 一号校门外正望大门与大台阶
   const landmarkSpecs = [
-    { id: 'library', prefix: '吉星', title: '吉星 · 图书馆', desc: '相思湖知识灯塔，中轴双道发光大台阶直达正门', customPos: [libLmX, libLmZ], customLook: [AX_OX, AX_OZ], photo: 'data/photos/library.jpg' },
-    { id: 'guangmingding', prefix: '光明顶', title: '光明顶 · 白色尖顶礼堂', desc: '矗立 1/2 岭南侧 +51m 山巅的白色哥特尖顶建筑，俯瞰全校日落圣地', customPos: [gmdFrontX, gmdFrontZ], customLook: [gmdX, gmdZ], photo: 'data/photos/guangmingding.jpg' },
-    { id: 'jimei', prefix: '吉美', title: '吉美 · 综合楼', desc: '西区门户教学综合大楼，门前绿茵椰林与立面大气典雅', dir: [0.5, 0.85], offset: 48, photo: 'data/photos/jimei.jpg?v=2' },
-    { id: 'stadium', prefix: '体育场看台', title: '相思湖田径场', desc: '挖山平整而成的标准田径场与夜间高杆灯光球场', dir: [0.88, 0.48], offset: 49, photo: 'data/photos/stadium.jpg' },
+    { id: 'library', prefix: '吉星', title: '吉星 · 图书馆', desc: '数科院知识灯塔，中轴双道发光大台阶直达正门', customPos: [libLmX, libLmZ], customLook: [AX_OX, AX_OZ], photo: 'data/photos/library.jpg?v=3' },
+    { id: 'guangmingding', prefix: '青春记忆馆', title: '光明顶 · 青春记忆馆', desc: '矗立 1/2 岭南侧 +51m 山巅的白色现代五重尖拱地标建筑，俯瞰全校日落云海圣地', customPos: [gmdFrontX, gmdFrontZ], customLook: [gmdX, gmdZ], photo: 'data/photos/guangmingding.jpg?v=3' },
+    { id: 'jimei', prefix: '吉美', title: '吉美 · 综合楼', desc: '西区门户教学综合大楼，内设超算中心/VR动捕/语言科技/人机交互4大实验室', dir: [0.5, 0.85], offset: 48, photo: 'data/photos/jimei.jpg?v=3' },
+    { id: 'stadium', prefix: '体育场看台', title: '数科院田径场', desc: '挖山平整而成的标准田径场与夜间高杆灯光球场', dir: [0.88, 0.48], offset: 49, photo: 'data/photos/stadium.jpg' },
     { id: 'gate', prefix: '校门建筑', title: '一号校门 · 南宁数字科技学院', desc: '位于二/三教正前方的标志性主校门牌坊，直望中轴大台阶与图书馆', customPos: [gate1LmX, gate1LmZ], customLook: [g1x, g1z], photo: 'data/photos/gate.jpg' },
     { id: 'canteen1', prefix: '1号食堂', title: '1号食堂', desc: '一岭与西区干饭圣地，红匾金字招牌烟火气十足', dir: [-0.88, 0.46], offset: 28, photo: 'data/photos/canteen1.jpg?v=2' },
     { id: 'canteen2', prefix: '2号食堂', title: '2号食堂', desc: '二岭五栋旁文和餐厅与健身中心，二岭宿舍区活力干饭据点', dir: [0.1, -1.0], offset: 36, photo: 'data/photos/canteen2.jpg?v=2' },
@@ -4639,7 +4710,7 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
     addBox(verts, px, pTop + 0.02, pz, 19.0, 0.06, 11.2, pyaw, [0.16, 0.46, 0.50], [0, 0]);
   })();
 
-  // 6. 一岭西南山坡生态蓄水塘（四角高程采样实心池壁扎根山坡，彻底消除 8m 坡差浮空水池！）
+  // 6. 一岭西南山坡生态蓄水塘 + 西南蓝顶后勤小楼（1:1 对照 8K 无人机航拍图 cee6cca1 / f64c91f2！）
   (function buildEcoPond() {
     const px = -420, pz = 284, pyaw = -0.35, ca = Math.cos(pyaw), sa = Math.sin(pyaw);
     const toP = (lx, lz) => [px + lx * ca - lz * sa, pz + lx * sa + lz * ca];
@@ -4647,8 +4718,17 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
     const pMinY = Math.min(H(px, pz), H(c1[0], c1[1]), H(c2[0], c2[1]), H(c3[0], c3[1]), H(c4[0], c4[1]));
     const pMaxY = Math.max(H(px, pz), H(c1[0], c1[1]), H(c2[0], c2[1]), H(c3[0], c3[1]), H(c4[0], c4[1]));
     const pTop = pMaxY + 0.26, pBot = pMinY - 2.6;
-    addBox(verts, px, pBot, pz, 28.0, pTop - pBot, 16.5, pyaw, [0.72, 0.70, 0.65], [6, 0]);
-    addBox(verts, px, pTop + 0.02, pz, 24.5, 0.06, 13.2, pyaw, [0.18, 0.42, 0.44], [0, 0]);
+    addBox(verts, px, pBot, pz, 28.0, pTop - pBot, 16.5, pyaw, [0.76, 0.74, 0.69], [6, 0]);
+    addBox(verts, px, pTop + 0.02, pz, 24.5, 0.06, 13.2, pyaw, [0.16, 0.44, 0.48], [0, 0]);
+
+    // 航拍图 cee6cca1 前景左下角标志性蓝顶小楼与蓝色彩钢棚（西南山脊观景参照！）
+    const bx = -542, bz = 148, byaw = 0.22;
+    const by = H(bx, bz), bBot = by - 4.5;
+    addBox(verts, bx, bBot, bz, 18.0, (by + 7.2) - bBot, 10.5, byaw, [0.90, 0.90, 0.87], [1, 2]);
+    addBox(verts, bx, by + 7.2, bz, 18.4, 0.45, 10.9, byaw, [0.52, 0.54, 0.56], [0, 0]);
+    const bca = Math.cos(byaw), bsa = Math.sin(byaw);
+    addBox(verts, bx - 14.5 * bca, by + 3.4, bz - 14.5 * bsa, 14.0, 0.42, 7.6, byaw - 0.18, [0.08, 0.56, 0.92], [0, 0]);
+    addBox(verts, bx + 11.2 * bca, by + 3.1, bz + 11.2 * bsa, 6.2, 0.40, 8.2, byaw, [0.08, 0.56, 0.92], [0, 0]);
   })();
 
   // 水泥马路 4：三岭北口(292,-354) -> 精确贴合右侧白车真实水泥弯道 -> 4岭食堂环岛(540,-94)
@@ -5956,483 +6036,275 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
     addSolidBoxCollider(tx, tz, tW + 0.4, tD + 0.4, tYaw, '天猫校园超市(二岭)', true, ty, ty + tH);
   })();
 
-  // 二教(吉贤)前方开阔空地新建：「科技楼 · 创新中心」(现代蓝玻幕墙 6 层科技大楼) + 超大可步入「相院商业街 · 青春商场」(内置健身房/台球厅/理发店/奶茶咖啡/电竞馆/零食文创！)
+  // 二教(吉贤)前方「数科院商业街 · 青春商场 & 科技楼创新中心」一体化现代建筑群
+  // 1:1 复刻规划鸟瞰效果图：两列 × 三排 = 6 栋平行条形米白竖向格栅现代楼群 + 中央商业步行峡谷 + 可步入 2F 空中连廊天桥与观景露台 + 友谊路双侧生态植草砖停车场！
   (function buildJixianFrontTechAndMall() {
-    const yaw = -0.549; // 平行吉贤门前主沥青道，正门统一面向东南侧大路与二教！
+    const yaw = -0.549; // 平行友谊路与吉贤门前沥青主道
     const ca = Math.cos(yaw), sa = Math.sin(yaw);
-    const fnx = -sa, fnz = ca; // 朝向东南大马路的外法线 (+0.522, +0.853)
-    const rux = ca, ruz = sa;  // 沿街道向右(东北)的单位向量 (+0.853, -0.522)
+    const fnx = -sa, fnz = ca; // 朝向东南校园/吉贤/体育场的外法线 (+0.522, +0.853)
+    const rux = ca, ruz = sa;  // 沿街道向右(东北，朝中轴线/一号校门)单位向量 (+0.853, -0.522)
 
-    // ==================== 1. 巨无霸双翼「科技楼 · 创新中心」(-91.4, -290.6，占地 68m x 70m，严守路缘绝不压马路！) ====================
-    (function buildTechBuilding() {
-      const cx = -91.4, cz = -290.6;
-      const toW = (lx, lz) => [cx + lx * ca - lz * sa, cz + lx * sa + lz * ca];
-      const w = 64.0, d = 26.0, h = 25.2; // 7 层巨型现代科技研发主楼 + 双侧 40m 超长 5 层实验翼楼 + 双层玻璃天桥！
-      const plW = 68.0, plD = 70.0;
-      const corners = [toW(-plW * 0.5, -plD * 0.5), toW(plW * 0.5, -plD * 0.5), toW(plW * 0.5, plD * 0.5), toW(-plW * 0.5, plD * 0.5)];
-      const maxH = Math.max(H(cx, cz), ...corners.map(p => H(p[0], p[1])));
-      const minH = Math.min(H(cx, cz), ...corners.map(p => H(p[0], p[1])));
-      const baseY = maxH + 0.42;
-      const botY = minH - 5.0;
+    const cx = -59.5, cz = -309.3;
+    const toW = (lx, lz) => [cx + lx * ca - lz * sa, cz + lx * sa + lz * ca];
+    const plW = 134.0, plD = 66.0;
 
-      const shell = [0.90, 0.93, 0.96], metal = [0.22, 0.28, 0.36], glass = [0.16, 0.34, 0.52];
-      const cyanGlow = [0.36, 0.86, 1.0], plazaCol = [0.79, 0.81, 0.83];
+    // 采样地块周边标高，稳固接地零悬空
+    const samplePts = [
+      [0, 0], [-plW * 0.5, -plD * 0.5], [plW * 0.5, -plD * 0.5],
+      [plW * 0.5, plD * 0.5], [-plW * 0.5, plD * 0.5],
+      [0, -plD * 0.5], [0, plD * 0.5], [-plW * 0.5, 0], [plW * 0.5, 0]
+    ];
+    let maxH = -1e9, minH = 1e9;
+    for (const [sx, sz] of samplePts) {
+      const [wx, wz] = toW(sx, sz);
+      const hy = H(wx, wz);
+      if (hy > maxH) maxH = hy;
+      if (hy < minH) minH = hy;
+    }
+    const baseY = maxH + 0.36;
+    const botY = minH - 5.2;
 
-      function tBox(lx, yOff, lz, sx, sy, sz, col, param) {
-        const [wx, wz] = toW(lx, lz);
-        addBox(verts, wx, baseY + yOff, wz, sx, sy, sz, yaw, col, param || [0, 0]);
-      }
+    const ivoryFin   = [0.93, 0.92, 0.89]; // 效果图标志性米白竖向格栅立柱
+    const facadeWarm = [0.87, 0.85, 0.81]; // 楼身浅暖石材
+    const glassDk    = [0.16, 0.22, 0.29]; // 通高深灰蓝玻璃幕墙
+    const roofConc   = [0.73, 0.75, 0.77]; // 浅灰现代混凝土平屋面
+    const parapetW   = [0.95, 0.95, 0.93]; // 屋顶洁白女儿墙压顶
+    const plazaGrey  = [0.80, 0.81, 0.82]; // 浅灰石材步行广场
+    const canyonWarm = [0.84, 0.76, 0.66]; // 中央商业街暖色砖石铺装
+    const steelDk    = [0.22, 0.25, 0.29]; // 深灰钢结构与扶手
+    const woodDeck   = [0.68, 0.50, 0.34]; // 商业外摆原木台面
+    const glassRail  = [0.48, 0.72, 0.88]; // 空中连廊清透玻璃护栏
+    const turfGreen  = [0.28, 0.50, 0.24]; // 生态植草砖停车场绿地
 
-      // 实心毛石大地基 + 68m x 70m 巨型科技广场步坪（安全避让马路路缘！）
-      addBox(verts, cx, botY, cz, plW + 1.4, baseY - botY, plD + 1.4, yaw, [0.58, 0.60, 0.62], [6, 0]);
-      addBox(verts, cx, baseY - 0.14, cz, plW + 1.6, 0.18, plD + 1.6, yaw, plazaCol, [8, 0]);
-      addWalkDeck(cx, cz, plW + 1.8, plD + 1.8, yaw, baseY + 0.04);
+    function cBox(lx, yOff, lz, sx, sy, sz, col, param) {
+      const [wx, wz] = toW(lx, lz);
+      addBox(verts, wx, baseY + yOff, wz, sx, sy, sz, yaw, col, param || [0, 0]);
+    }
+    function cCol(lx, lz, sx, sz, name, isMain, hTop) {
+      const [wx, wz] = toW(lx, lz);
+      addSolidBoxCollider(wx, wz, sx, sz, yaw, name, !!isMain, baseY, baseY + (hTop || 13.0));
+    }
 
-      // 14m 宽入口广场精准止于沥青马路外路缘（动态测距绝不压路、绝不碰撞马路！）
+    // 1. 整体台基 + 134m × 66m 现代商业综合体全平整铺装步坪 + 东南校园路无障碍坡道衔接
+    addBox(verts, cx, botY, cz, plW + 1.6, baseY - botY, plD + 1.6, yaw, [0.58, 0.58, 0.56], [6, 0]);
+    addBox(verts, cx, baseY - 0.14, cz, plW + 1.8, 0.18, plD + 1.8, yaw, plazaGrey, [8, 0]);
+    addWalkDeck(cx, cz, plW + 2.0, plD + 2.0, yaw, baseY + 0.04);
+    // 中央商业步行峡谷暖色石材主轴铺装 + 西北入口暖砖迎宾广场
+    cBox(0, 0.01, 4.0, 17.6, 0.05, 58.0, canyonWarm, [8, 0]);
+    cBox(0, 0.02, -25.5, 24.0, 0.05, 14.0, [0.80, 0.62, 0.52], [8, 0]);
+
+    // 动态测距连接东南侧校园沥青路（双入口平滑坡道，绝不压路）
+    for (const rampLx of [-34.0, 0.0, 34.0]) {
       let linkSpan = 1.5;
-      for (let dTry = 0.8; dTry <= 16.0; dTry += 0.4) {
-        const [px, pz] = toW(0, plD * 0.5 + dTry);
+      for (let dTry = 0.8; dTry <= 14.0; dTry += 0.4) {
+        const [px, pz] = toW(rampLx, plD * 0.5 + dTry);
         if (exactRoadAt(px, pz, 0.85)) { linkSpan = Math.max(1.0, dTry - 0.55); break; }
         linkSpan = dTry;
       }
-      const [w0x, w0z] = toW(0, plD * 0.5 + 0.2);
-      const [w1x, w1z] = toW(0, plD * 0.5 + linkSpan);
-      const yRoad = roadHeightAt(...toW(0, plD * 0.5 + linkSpan + 2.5));
+      const [w0x, w0z] = toW(rampLx, plD * 0.5 + 0.2);
+      const [w1x, w1z] = toW(rampLx, plD * 0.5 + linkSpan);
+      const yRoad = roadHeightAt(...toW(rampLx, plD * 0.5 + linkSpan + 2.4));
       const nLk = Math.max(3, Math.ceil(linkSpan / 1.6));
       for (let i = 0; i < nLk; i++) {
         const f = (i + 0.5) / nLk;
-        const [sx, sz] = toW(0, plD * 0.5 + 0.2 + f * (linkSpan - 0.2));
+        const [sx, sz] = toW(rampLx, plD * 0.5 + 0.2 + f * (linkSpan - 0.2));
         const sy = baseY + (yRoad - baseY) * f;
-        addBox(verts, sx, Math.min(botY, sy - 2.6), sz, 14.0, Math.max(0.5, sy - Math.min(botY, sy - 2.6)), (linkSpan / nLk) + 0.16, yaw, plazaCol, [8, 0]);
+        addBox(verts, sx, Math.min(botY, sy - 2.6), sz, 11.0, Math.max(0.5, sy - Math.min(botY, sy - 2.6)), (linkSpan / nLk) + 0.16, yaw, plazaGrey, [8, 0]);
       }
-      addWalkRamp(w0x, w0z, baseY + 0.04, w1x, w1z, yRoad + 0.04, 7.2, false);
+      addWalkRamp(w0x, w0z, baseY + 0.04, w1x, w1z, yRoad + 0.04, 5.6, false);
+    }
 
-      // 后排 7 层主科技研发大厦（宽 64m x 深 26m，居中于 lz = -20.5）
-      const mLz = -20.5;
-      tBox(0, 0, mLz, w, h, d, shell);
-      for (let fl = 0; fl < 7; fl++) {
-        const fy = 0.5 + fl * 3.5;
-        tBox(0, fy + 0.2, mLz, w + 0.28, 2.35, d + 0.28, glass);
-        tBox(0, fy + 2.65, mLz, w + 1.0, 0.42, d + 1.0, shell);
-        if (fl === 1 || fl === 4 || fl === 6) {
-          tBox(0, fy + 2.86, mLz, w + 1.1, 0.14, d + 1.1, cyanGlow, [5, 1.38]);
+    // 2. 西北沿友谊路双侧「生态植草砖树荫停车场」(lz ∈ [-32, -19]，精准还原效果图左下角绿荫停车阵列！)
+    const carPalette = [
+      [0.92, 0.93, 0.95], [0.20, 0.24, 0.30], [0.68, 0.72, 0.76],
+      [0.78, 0.22, 0.22], [0.22, 0.42, 0.72], [0.82, 0.74, 0.56]
+    ];
+    let parkCarIdx = 0;
+    for (const side of [-1, 1]) {
+      const pCenX = side * 39.5, pCenZ = -25.8, pkW = 49.0, pkD = 12.6;
+      cBox(pCenX, 0.01, pCenZ, pkW, 0.05, pkD, turfGreen);
+      // 停车道灰砖行车带 + 分格绿篱树池
+      cBox(pCenX, 0.03, pCenZ, pkW - 2.0, 0.04, 3.6, [0.66, 0.68, 0.70]);
+      for (let i = 0; i < 8; i++) {
+        const cxCar = pCenX - 20.5 + i * 5.85;
+        // 每两车之间栽一棵树荫行道树（复刻效果图绿意盎然的林荫车位！）
+        if (i % 2 === 0) {
+          const [tx, tz] = toW(cxCar - 2.6, pCenZ);
+          addBox(verts, tx, baseY + 0.05, tz, 0.34, 2.3, 0.34, yaw, [0.38, 0.28, 0.19], [0, 0]);
+          addShrubCluster(tx, tz, baseY + 2.8, 1.85, [0.16, 0.44, 0.16], [0.26, 0.58, 0.20]);
+        }
+        // 上下两排停放小轿车
+        for (const rowZ of [-3.6, 3.6]) {
+          if ((i + (rowZ > 0 ? 1 : 0)) % 5 === 0) continue; // 留少量空车位更自然
+          const cc = carPalette[(parkCarIdx++) % carPalette.length];
+          cBox(cxCar, 0.18, pCenZ + rowZ, 1.78, 0.62, 3.95, cc);
+          cBox(cxCar, 0.78, pCenZ + rowZ + 0.12, 1.56, 0.54, 2.05, [cc[0] * 0.86, cc[1] * 0.86, cc[2] * 0.88]);
+          cBox(cxCar, 0.84, pCenZ + rowZ + 0.12, 1.60, 0.40, 1.72, [0.16, 0.22, 0.28]);
         }
       }
-      for (let k = -7; k <= 7; k++) {
-        tBox(k * 4.2, 3.4, mLz + d * 0.5 + 0.24, 0.30, h - 3.6, 0.38, metal);
-      }
-      // 左右双侧 5 层超长前伸科技实验翼楼（各宽 18m x 深 40m x 高 18.0m）
-      for (const side of [-1, 1]) {
-        const wx = side * 23.0, wz = 11.5;
-        tBox(wx, 0, wz, 18.0, 18.0, 40.0, shell);
-        for (let fl = 0; fl < 5; fl++) {
-          const fy = 0.5 + fl * 3.5;
-          tBox(wx, fy + 0.2, wz, 18.28, 2.30, 40.28, glass);
-          tBox(wx, fy + 2.60, wz, 18.90, 0.38, 40.90, shell);
-          if (fl === 2 || fl === 4) tBox(wx, fy + 2.82, wz, 19.0, 0.14, 41.0, cyanGlow, [5, 1.35]);
-        }
-        const [cwX, cwZ] = toW(wx, wz);
-        addSolidBoxCollider(cwX, cwZ, 18.4, 40.4, yaw, side < 0 ? '科技楼西实验翼' : '科技楼东实验翼', false, baseY, baseY + 18.4);
-      }
-      // 3F-4F 双层高空悬挑玻璃连廊天桥（跨度 30m x 深 6.0m，高悬 10m 之上，下方完全通透走人！）
-      tBox(0, 10.2, 20.5, 30.0, 4.6, 6.0, glass);
-      tBox(0, 9.9, 20.5, 30.6, 0.32, 6.4, shell);
-      tBox(0, 14.8, 20.5, 30.6, 0.32, 6.4, shell);
-      tBox(0, 15.12, 20.5, 30.8, 0.16, 6.6, cyanGlow, [5, 1.48]);
+    }
 
-      // 主楼双层挑高悬浮科技雨棚 + 玻璃大门厅 + 中庭巨型蓝光科技水景雕塑广场
-      tBox(0, 5.6, mLz + d * 0.5 + 3.0, 20.0, 0.58, 6.2, metal);
-      tBox(0, 6.18, mLz + d * 0.5 + 3.0, 20.2, 0.14, 6.3, cyanGlow, [5, 1.45]);
-      for (const sx of [-8.8, 8.8]) tBox(sx, 0, mLz + d * 0.5 + 5.6, 0.56, 5.6, 0.56, shell);
-      tBox(0, 0.05, mLz + d * 0.5 + 0.22, 14.0, 5.0, 0.28, [0.92, 0.97, 1.0], [7, 1.35]);
-      tBox(0, 0.04, 8.0, 10.2, 0.48, 10.2, [0.84, 0.86, 0.90]);
-      tBox(0, 0.48, 8.0, 9.0, 0.10, 9.0, [0.18, 0.58, 0.82]);
-      tBox(0, 0.58, 8.0, 2.4, 3.0, 2.4, metal);
-      tBox(0, 3.68, 8.0, 1.9, 1.9, 1.9, cyanGlow, [5, 1.55]);
+    // 3. 核心建筑群：两列（西翼科技研发商业块 + 东翼青春商业广场块）× 三排 = 6 栋平行条形现代竖向格栅楼！
+    const F2 = 4.45;   // 二层连廊与楼板标高
+    const F3 = 8.45;   // 三层楼板标高
+    const H_BLDG = 12.65; // 三层平屋顶总高
+    const rowSpecs = [
+      { rowIdx: 0, lz: -9.8,  d: 13.4, labelW: '科技楼 · 1号研发商业楼', labelE: '青春商场 · 1号商业楼', roofCores: [-16, 15] },
+      { rowIdx: 1, lz:  8.6,  d: 12.2, labelW: '科技楼 · 2号创新中心',   labelE: '青春商场 · 2号文创楼', roofCores: [14] },
+      { rowIdx: 2, lz: 25.8,  d: 11.6, labelW: '科技楼 · 3号产教融合楼', labelE: '青春商场 · 3号运动休闲楼', roofCores: [-15] }
+    ];
 
-      tBox(0, h, mLz, w - 10.0, 3.2, d - 7.0, glass);
-      tBox(0, h + 3.2, mLz, w - 8.0, 0.56, d - 5.2, shell);
-      tBox(0, h + 3.76, mLz, w - 7.8, 0.16, d - 5.0, cyanGlow, [5, 1.45]);
-      if (signage) {
-        const [sgX, sgZ] = toW(0, mLz + d * 0.5 + 0.76);
-        signage.addSignQuad(sgX, baseY + h + 1.75, sgZ, 24.0, 4.0, fnx, fnz, 'tech_building_sign', 0.95);
-        const [sg2X, sg2Z] = toW(0, 23.85);
-        signage.addSignQuad(sg2X, baseY + 12.6, sg2Z, 16.5, 2.75, fnx, fnz, 'tech_building_sign', 0.90);
-        // 科技楼大门口拉起的红色大布条横幅：「该楼暂未开放，催更请拨打校领导电话 1xxxxxxxxx」
-        const [bnX, bnZ] = toW(0, 31.8);
-        tBox(-11.4, 0, 31.8, 0.16, 4.6, 0.16, [0.80, 0.82, 0.85]);
-        tBox(11.4, 0, 31.8, 0.16, 4.6, 0.16, [0.80, 0.82, 0.85]);
-        tBox(0, 3.15, 31.8, 22.8, 1.38, 0.10, [0.82, 0.09, 0.12]);
-        signage.addSignQuad(bnX + fnx * 0.08, baseY + 3.84, bnZ + fnz * 0.08, 22.4, 1.32, fnx, fnz, 'banner_not_open', 0.55);
-        signage.addSignQuad(bnX - fnx * 0.08, baseY + 3.84, bnZ - fnz * 0.08, 22.4, 1.32, -fnx, -fnz, 'banner_not_open', 0.40);
-      }
-      const [enX, enZ] = toW(0, 9.0);
-      addTerrainDiscDecal(lightVerts, enX, enZ, 0.26, 34.0, [0.76, 0.92, 1.0, 0.52], [0.48, 0.78, 1.0, 0.0], 16);
-      addNoFoliageBox(cx, cz, plW + 5.0, plD + 6.0, yaw);
-      const [mbX, mbZ] = toW(0, mLz);
-      addSolidBoxCollider(mbX, mbZ, w + 0.6, d + 0.6, yaw, '科技楼', true, baseY, baseY + h + 3.6);
-    })();
+    for (const side of [-1, 1]) {
+      const colX = side * 36.2; // 西列 lx=-36.2 ([-63.2, -9.2]), 东列 lx=+36.2 ([+9.2, +63.2])
+      const bW = 54.0;
+      for (const rs of rowSpecs) {
+        const bD = rs.d;
+        const bName = side < 0 ? rs.labelW : rs.labelE;
+        // 1F 内退式商业骑廊玻璃核心 + 2F-3F 深灰玻璃幕墙主体
+        cBox(colX, 0.0, rs.lz, bW - 2.6, F2 - 0.15, bD - 2.6, glassDk);
+        cBox(colX, F2, rs.lz, bW - 1.2, H_BLDG - F2 - 0.3, bD - 1.2, glassDk);
+        // 三道宽厚米白水平楼层腰檐（1F顶 / 2F顶 / 屋面檐口）
+        cBox(colX, F2 - 0.22, rs.lz, bW + 0.35, 0.44, bD + 0.35, ivoryFin);
+        cBox(colX, F3 - 0.18, rs.lz, bW + 0.28, 0.38, bD + 0.28, ivoryFin);
+        cBox(colX, H_BLDG - 0.42, rs.lz, bW + 0.65, 0.56, bD + 0.65, parapetW);
+        // 现代浅灰混凝土平屋面 + 白色四周女儿墙压顶边
+        cBox(colX, H_BLDG + 0.12, rs.lz, bW - 0.9, 0.14, bD - 0.9, roofConc);
+        cBox(colX, H_BLDG + 0.14, rs.lz - bD * 0.5 + 0.22, bW + 0.5, 0.68, 0.42, parapetW);
+        cBox(colX, H_BLDG + 0.14, rs.lz + bD * 0.5 - 0.22, bW + 0.5, 0.68, 0.42, parapetW);
+        cBox(colX - bW * 0.5 + 0.22, H_BLDG + 0.14, rs.lz, 0.42, 0.68, bD + 0.4, parapetW);
+        cBox(colX + bW * 0.5 - 0.22, H_BLDG + 0.14, rs.lz, 0.42, 0.68, bD + 0.4, parapetW);
 
-    // ==================== 2. 巨无霸双层全可步入「相院商业街 · 青春商场」(-27.5, -328.0，占地 68m x 66m，绝不压马路！) ====================
-    // 1F 全开放逛：健身房 / 阳光中庭 / 黑八台球厅 / 理发店 / 奶茶咖啡 / 电竞馆 / 零食文创
-    // 2F 双扶手大楼梯可真正走上二楼！连通 U 形环绕露台长廊 + 2F 青春影院KTV + 2F 阳光观景咖啡吧 + 2F 相院书吧桌游！
-    (function buildCommercialMallStreet() {
-      const cx = -27.5, cz = -328.0;
-      const toW = (lx, lz) => [cx + lx * ca - lz * sa, cz + lx * sa + lz * ca];
-      const pW = 68.0, pD = 66.0;
-      const corners = [toW(-pW * 0.5, -pD * 0.5), toW(pW * 0.5, -pD * 0.5), toW(pW * 0.5, pD * 0.5), toW(-pW * 0.5, pD * 0.5)];
-      const maxH = Math.max(H(cx, cz), ...corners.map(p => H(p[0], p[1])));
-      const minH = Math.min(H(cx, cz), ...corners.map(p => H(p[0], p[1])));
-      const baseY = maxH + 0.42;
-      const botY = minH - 5.0;
-
-      const cream = [0.95, 0.92, 0.86], warmBrick = [0.84, 0.44, 0.30], roofDk = [0.22, 0.25, 0.30];
-      const goldTrim = [0.82, 0.70, 0.40], shopWin = [0.16, 0.22, 0.28], darkSteel = [0.18, 0.20, 0.24];
-      const wallIn = [0.92, 0.90, 0.86], wood = [0.56, 0.36, 0.20], neonCyan = [0.18, 0.24, 0.28];
-
-      // 相院商业街晚上不开灯：全街所有灯带、灯具、灯串与橱窗统一关闭自发光（仅保留白天自然受光外观！）
-      function mBox(lx, yOff, lz, sx, sy, sz, col) {
-        const [wx, wz] = toW(lx, lz);
-        addBox(verts, wx, baseY + yOff, wz, sx, sy, sz, yaw, col, [0, 0]);
-      }
-      function mCol(lx, lz, sx, sz, name, isMain, hTop) {
-        const [wx, wz] = toW(lx, lz);
-        addSolidBoxCollider(wx, wz, sx, sz, yaw, name, !!isMain, baseY, baseY + (hTop || 10.5));
-      }
-
-      // 1. 实心毛石大地基 + 68m x 66m 全平整暖色商业广场步坪（安全避让马路路缘！）
-      addBox(verts, cx, botY, cz, pW + 1.6, baseY - botY, pD + 1.6, yaw, [0.58, 0.55, 0.50], [6, 0]);
-      addBox(verts, cx, baseY - 0.14, cz, pW + 1.8, 0.18, pD + 1.8, yaw, [0.84, 0.80, 0.74], [8, 0]);
-      addWalkDeck(cx, cz, pW + 2.0, pD + 2.0, yaw, baseY + 0.04);
-
-      // 15m 宽商业街入口大道动态测距精准止于沥青路缘（绝不压马路、绝不碰撞马路！）
-      let mallLinkSpan = 1.5;
-      for (let dTry = 0.8; dTry <= 16.0; dTry += 0.4) {
-        const [px, pz] = toW(0, pD * 0.5 + dTry);
-        if (exactRoadAt(px, pz, 0.85)) { mallLinkSpan = Math.max(1.0, dTry - 0.55); break; }
-        mallLinkSpan = dTry;
-      }
-      const [m0x, m0z] = toW(0, pD * 0.5 + 0.2);
-      const [m1x, m1z] = toW(0, pD * 0.5 + mallLinkSpan);
-      const yRoad = roadHeightAt(...toW(0, pD * 0.5 + mallLinkSpan + 2.5));
-      const nMLk = Math.max(3, Math.ceil(mallLinkSpan / 1.6));
-      for (let i = 0; i < nMLk; i++) {
-        const f = (i + 0.5) / nMLk;
-        const [sx, sz] = toW(0, pD * 0.5 + 0.2 + f * (mallLinkSpan - 0.2));
-        const sy = baseY + (yRoad - baseY) * f;
-        addBox(verts, sx, Math.min(botY, sy - 2.6), sz, 15.0, Math.max(0.5, sy - Math.min(botY, sy - 2.6)), (mallLinkSpan / nMLk) + 0.16, yaw, [0.82, 0.79, 0.73], [8, 0]);
-      }
-      addWalkRamp(m0x, m0z, baseY + 0.04, m1x, m1z, yRoad + 0.04, 7.6, false);
-
-      // 2. 宏伟 24m 跨度商业街入口发光门楼牌坊
-      for (const side of [-1, 1]) {
-        mBox(side * 11.8, 0, pD * 0.5 - 1.2, 1.55, 7.4, 1.55, warmBrick);
-        mBox(side * 11.8, 7.4, pD * 0.5 - 1.2, 1.75, 0.26, 1.75, goldTrim, [7, 1.35]);
-        mCol(side * 11.8, pD * 0.5 - 1.2, 1.7, 1.7, '商业街门楼柱');
-      }
-      mBox(0, 5.8, pD * 0.5 - 1.2, 25.6, 1.85, 1.05, [0.80, 0.18, 0.22]);
-      mBox(0, 7.65, pD * 0.5 - 1.2, 26.0, 0.20, 1.25, goldTrim, [7, 1.48]);
-      if (signage) {
-        const [arX, arZ] = toW(0, pD * 0.5 - 1.2);
-        signage.addSignQuad(arX + fnx * 0.56, baseY + 6.72, arZ + fnz * 0.56, 21.0, 2.45, fnx, fnz, 'mall_street_sign', 0.0);
-        signage.addSignQuad(arX - fnx * 0.56, baseY + 6.72, arZ - fnz * 0.56, 21.0, 2.45, -fnx, -fnz, 'mall_street_sign', 0.0);
-        // 商业街大牌坊正下方拉起的红色大布条横幅：「该楼暂未开放，催更请拨打校领导电话 1xxxxxxxxx」
-        mBox(0, 3.25, pD * 0.5 - 1.2, 22.6, 1.38, 0.12, [0.82, 0.09, 0.12]);
-        signage.addSignQuad(arX + fnx * 0.10, baseY + 3.94, arZ + fnz * 0.10, 22.2, 1.32, fnx, fnz, 'banner_not_open', 0.0);
-        signage.addSignQuad(arX - fnx * 0.10, baseY + 3.94, arZ - fnz * 0.10, 22.2, 1.32, -fnx, -fnz, 'banner_not_open', 0.0);
-      }
-
-      // 3. 后排巨型双层全可步入「青春主商场」(宽 64m x 深 22m，z = -31.5..-9.5，1F/2F 都可自由走进去逛！)
-      const mzBack = -31.5, mzFront = -9.5, mzMid = -20.5;
-      const F2 = 5.05; // 2F 精确楼板高度（可经左右景观大楼梯顺畅走上二楼！）
-      mBox(0, 0, mzBack, 64.0, 10.6, 0.70, cream);
-      mCol(0, mzBack, 64.4, 1.0, '相院商业街 · 青春商场', true, 12.0);
-      for (const sx of [-32.0, 32.0]) {
-        mBox(sx, 0, mzMid, 0.70, 10.6, 22.0, cream);
-        mCol(sx, mzMid, 1.0, 22.2, '商场外墙');
-      }
-      // 1F & 2F 室内半敞开分区隔墙
-      for (const sx of [-11.0, 11.0]) {
-        mBox(sx, 0, -24.5, 0.40, 4.7, 13.0, wallIn);
-        mBox(sx, F2, -24.5, 0.40, 4.8, 13.0, wallIn);
-        mCol(sx, -24.5, 0.55, 13.2, '商场内隔墙');
-      }
-      // 通高柱廊（1F/2F 均宽敞通透步入！）
-      for (const sx of [-31.6, -21.4, -11.0, -5.6, 5.6, 11.0, 21.4, 31.6]) {
-        mBox(sx, 0, mzFront, 0.80, 10.6, 0.80, cream);
-        mCol(sx, mzFront, 0.95, 0.95, '商场立柱');
-      }
-      // 2F 整层楼板 + 向前挑出 3.6m 的 2F 环绕观景长廊露台 (z = -31.5..-5.9)
-      mBox(0, F2 - 0.38, -18.7, 64.6, 0.40, 25.8, cream);
-      addWalkDeck(...toW(0, -18.7), 64.2, 25.4, yaw, baseY + F2 + 0.04, true);
-      // 2F 挑廊前缘安全护栏（在左右楼梯口 x=±13 留出 3.8m 敞开通口！）
-      for (const [rx, rw] of [[-23.5, 16.5], [0, 21.5], [23.5, 16.5]]) {
-        mBox(rx, F2 + 0.04, -5.95, rw, 0.14, 0.14, goldTrim);
-        mBox(rx, F2 + 0.58, -5.95, rw, 0.06, 0.06, [0.46, 0.72, 0.88]);
-        mBox(rx, F2 + 1.06, -5.95, rw, 0.09, 0.10, goldTrim);
-      }
-      // 左右双座 3.8m 宽景观大扶手楼梯（直接从 1F 商业广场走上 2F 环绕观景挑廊！）
-      for (const side of [-1, 1]) {
-        const stX = side * 13.0;
-        const zBot = 3.2, zTop = -6.0;
-        const nSt = 18;
-        const stDepth = (zBot - zTop) / nSt;
-        for (let i = 0; i < nSt; i++) {
-          const f = (i + 0.5) / nSt;
-          const lz = zBot + (zTop - zBot) * f;
-          const sy = F2 * f;
-          mBox(stX, 0, lz, 3.8, sy + 0.14, stDepth + 0.10, [0.86, 0.83, 0.78]);
-          // 两侧优雅黑钢+金色扶手
-          for (const hs of [-1, 1]) {
-            mBox(stX + hs * 1.85, sy + 0.14, lz, 0.10, 1.05, stDepth + 0.06, darkSteel);
-            mBox(stX + hs * 1.85, sy + 1.18, lz, 0.12, 0.08, stDepth + 0.08, goldTrim);
+        // 效果图最具辨识度的建筑语言：南北两长立面通高密集米白竖向格栅柱列（间距 2.15m，光影韵律极强！）
+        const nFins = 24;
+        for (let fi = 0; fi <= nFins; fi++) {
+          const fx = colX - bW * 0.5 + (fi / nFins) * bW;
+          const isEnd = (fi === 0 || fi === nFins);
+          const finW = isEnd ? 0.92 : 0.36;
+          // 1F 稀疏骑廊大柱，2F-3F 密集竖向格栅
+          if (isEnd || fi % 3 === 0) {
+            cBox(fx, 0.0, rs.lz - bD * 0.5 + 0.26, finW + 0.12, H_BLDG, 0.56, ivoryFin);
+            cBox(fx, 0.0, rs.lz + bD * 0.5 - 0.26, finW + 0.12, H_BLDG, 0.56, ivoryFin);
+          } else {
+            cBox(fx, F2 - 0.1, rs.lz - bD * 0.5 + 0.24, finW, H_BLDG - F2 + 0.1, 0.48, ivoryFin);
+            cBox(fx, F2 - 0.1, rs.lz + bD * 0.5 - 0.24, finW, H_BLDG - F2 + 0.1, 0.48, ivoryFin);
           }
         }
-        addWalkRamp(...toW(stX, zBot), baseY + 0.05, ...toW(stX, zTop), baseY + F2 + 0.05, 1.95, false);
-      }
-
-      // 屋顶大挑檐 + 金色灯带 + 玻璃采光穹顶 + 1F/2F 全套发光大招牌
-      mBox(0, 10.45, mzMid, 65.2, 0.58, 23.0, roofDk);
-      mBox(0, 11.03, mzMid, 65.4, 0.18, 23.2, goldTrim, [7, 1.48]);
-      mBox(0, 11.03, mzMid, 24.0, 2.6, 13.5, [0.34, 0.62, 0.82]);
-      mBox(0, 13.63, mzMid, 24.8, 0.28, 14.2, goldTrim, [7, 1.38]);
-      if (signage) {
-        const [msX, msZ] = toW(0, mzFront + 0.58);
-        signage.addSignQuad(msX, baseY + 12.15, msZ, 22.0, 3.4, fnx, fnz, 'mall_street_sign', 0.0);
-        const [gyX, gyZ] = toW(-21.5, mzFront + 0.48);
-        signage.addSignQuad(gyX, baseY + 4.35, gyZ, 11.4, 1.68, fnx, fnz, 'shop_gym', 0.0);
-        const [blX, blZ] = toW(21.5, mzFront + 0.48);
-        signage.addSignQuad(blX, baseY + 4.35, blZ, 11.4, 1.68, fnx, fnz, 'shop_billiards', 0.0);
-        // 2F 双主打店招牌（2F 青春影院 KTV / 2F 相院书吧桌游，夜间熄灯）
-        const [cnX, cnZ] = toW(-21.5, mzFront + 0.48);
-        signage.addSignQuad(cnX, baseY + F2 + 4.45, cnZ, 11.4, 1.68, fnx, fnz, 'shop_cinema', 0.0);
-        const [bkX, bkZ] = toW(21.5, mzFront + 0.48);
-        signage.addSignQuad(bkX, baseY + F2 + 4.45, bkZ, 11.4, 1.68, fnx, fnz, 'shop_bookbar', 0.0);
-      }
-
-      // ---- 3a. 1F 左侧「动感健身房 · GYM」(6台跑步机 + 3座力量龙门架 + 长排哑铃区！) ----
-      mBox(-21.5, 0.01, mzMid, 20.4, 0.04, 21.0, [0.16, 0.18, 0.21]);
-      mBox(-21.5, 0.8, mzBack + 0.5, 17.8, 3.0, 0.08, [0.68, 0.82, 0.92]);
-      for (const gx of [-27.5, -21.5, -15.5]) {
-        for (const gz of [-14.5, -20.5, -26.5]) mBox(gx, 4.58, gz, 3.4, 0.08, 0.36, [1.0, 0.98, 0.94], [5, 1.6]);
-      }
-      for (let i = 0; i < 6; i++) {
-        const tx = -28.8 + i * 2.55;
-        mBox(tx, 0.05, -14.2, 1.08, 0.18, 2.35, darkSteel);
-        mBox(tx, 0.23, -14.3, 0.80, 0.04, 1.92, [0.10, 0.11, 0.13]);
-        mBox(tx, 0.20, -13.1, 0.98, 1.22, 0.16, [0.30, 0.33, 0.38]);
-        mBox(tx, 1.36, -13.12, 0.90, 0.34, 0.28, [0.14, 0.16, 0.20]);
-        mBox(tx, 1.48, -13.22, 0.58, 0.22, 0.06, neonCyan, [5, 1.35]);
-      }
-      for (const rx of [-28.0, -21.8, -15.6]) {
-        mBox(rx, 0.05, -24.2, 2.2, 0.08, 2.4, [0.22, 0.24, 0.28]);
-        for (const sx of [-0.98, 0.98]) {
-          mBox(rx + sx, 0.12, -25.1, 0.12, 2.45, 0.12, [0.92, 0.36, 0.12]);
-          mBox(rx + sx, 0.12, -23.3, 0.12, 2.45, 0.12, [0.92, 0.36, 0.12]);
+        // 东西两端实墙包角与玻璃窗带
+        for (const endS of [-1, 1]) {
+          const ex = colX + endS * (bW * 0.5 - 0.24);
+          cBox(ex, 0.0, rs.lz - bD * 0.34, 0.52, H_BLDG, bD * 0.32, facadeWarm);
+          cBox(ex, 0.0, rs.lz + bD * 0.34, 0.52, H_BLDG, bD * 0.32, facadeWarm);
         }
-        mBox(rx, 2.50, -24.2, 2.1, 0.12, 1.95, darkSteel);
-        mBox(rx, 1.18, -24.2, 2.55, 0.06, 0.06, [0.85, 0.88, 0.90]);
-        for (const px of [-1.18, 1.18]) mBox(rx + px, 0.96, -24.2, 0.14, 0.50, 0.50, [0.14, 0.15, 0.18]);
-        mBox(rx, 0.42, -23.7, 0.44, 0.16, 1.42, [0.82, 0.18, 0.18]);
-        mBox(rx, 0.05, -23.7, 0.34, 0.38, 1.15, darkSteel);
-      }
-      mBox(-12.2, 0.05, -24.2, 0.80, 0.95, 7.6, darkSteel);
-      for (let d = 0; d < 8; d++) {
-        mBox(-12.2, 1.00, -27.4 + d * 0.92, 0.52, 0.18, 0.24, [0.76, 0.78, 0.82]);
-      }
 
-      // ---- 3b. 1F 中央豪华阳光中庭大厅 ----
-      mBox(0, 0.02, mzMid, 21.4, 0.04, 21.2, [0.92, 0.90, 0.86]);
-      mBox(0, 0.06, -19.5, 5.8, 0.50, 5.8, [0.86, 0.82, 0.76]);
-      mBox(0, 0.56, -19.5, 3.4, 0.38, 3.4, [0.22, 0.48, 0.18]);
-      addShrubCluster(...toW(0, -19.5), baseY + 1.55, 1.45, [0.14, 0.42, 0.15], [0.24, 0.56, 0.19]);
-      mBox(0, 4.55, -19.5, 7.4, 0.16, 7.4, [1.0, 0.95, 0.82], [5, 1.65]);
-      mBox(0, 0.06, -28.8, 8.2, 1.10, 1.30, wood);
-      mBox(0, 1.16, -28.8, 8.4, 0.08, 1.40, [0.96, 0.95, 0.92]);
-
-      // ---- 3c. 1F 右侧「黑八台球厅 · 24H」(6 张标准绿呢中式黑八台球桌 + 6 盏绿罩吊灯！) ----
-      mBox(21.5, 0.01, mzMid, 20.4, 0.04, 21.0, [0.28, 0.20, 0.14]);
-      const ballCols = [[0.96, 0.96, 0.94], [0.95, 0.78, 0.12], [0.86, 0.18, 0.18], [0.16, 0.40, 0.88], [0.12, 0.12, 0.14]];
-      for (const bx of [16.2, 26.2]) {
-        for (const bz of [-13.6, -19.6, -25.6]) {
-          mBox(bx, 0.05, bz, 2.55, 0.76, 1.42, [0.34, 0.18, 0.10]);
-          mBox(bx, 0.81, bz, 2.85, 0.14, 1.62, [0.42, 0.22, 0.12]);
-          mBox(bx, 0.93, bz, 2.56, 0.04, 1.32, [0.08, 0.56, 0.30]);
-          for (const px of [-1.26, 0, 1.26]) {
-            for (const pz of [-0.65, 0.65]) mBox(bx + px, 0.94, bz + pz, 0.14, 0.05, 0.14, [0.06, 0.06, 0.07]);
-          }
-          for (let b = 0; b < 5; b++) {
-            mBox(bx - 0.56 + b * 0.28, 0.97, bz + (b % 2 - 0.5) * 0.18, 0.09, 0.09, 0.09, ballCols[b]);
-          }
-          mBox(bx, 2.65, bz, 1.95, 0.26, 0.38, [0.10, 0.44, 0.22]);
-          mBox(bx, 2.55, bz, 1.75, 0.10, 0.26, [1.0, 0.96, 0.82], [5, 1.65]);
-          mBox(bx, 2.90, bz, 0.06, 1.85, 0.06, darkSteel);
+        // 屋顶极简白色矩形电梯/楼梯间凸起（还原效果图每栋楼顶的干净几何体块！）
+        for (const cOff of rs.roofCores) {
+          const rx = colX + cOff * side;
+          cBox(rx, H_BLDG + 0.20, rs.lz, 7.2, 2.75, 4.4, parapetW);
+          cBox(rx, H_BLDG + 2.95, rs.lz, 7.4, 0.18, 4.6, roofConc);
         }
-      }
-      mBox(21.5, 0.05, -30.2, 13.5, 0.52, 1.05, [0.52, 0.16, 0.18]);
-      mBox(21.5, 0.56, -30.6, 13.5, 0.58, 0.28, [0.46, 0.14, 0.16]);
 
-      // ---- 3d. 2F 左侧可步入「2F 青春影院 · KTV」(巨幕荧屏 + 3 排红色丝绒 VIP 观影卡座 + 粉紫氛围灯！) ----
-      mBox(-21.5, F2 + 0.02, mzMid, 20.4, 0.04, 21.0, [0.30, 0.10, 0.16]);
-      mBox(-21.5, F2 + 1.0, mzBack + 0.55, 14.5, 3.6, 0.14, [0.12, 0.16, 0.26]);
-      mBox(-21.5, F2 + 1.2, mzBack + 0.65, 13.6, 3.1, 0.08, [0.76, 0.88, 1.0], [5, 1.35]); // 巨幕发光电影屏幕
-      for (const rz of [-24.0, -19.5, -15.0]) {
-        mBox(-21.5, F2 + 0.06, rz, 12.6, 0.54, 1.15, [0.72, 0.14, 0.22]); // 红丝绒影院沙发
-        mBox(-21.5, F2 + 0.60, rz + 0.42, 12.6, 0.58, 0.28, [0.60, 0.12, 0.18]);
+        // 面向中央商业街一侧的 1F 暖调橱窗框与 2F 商业挑台
+        const innerX = colX - side * (bW * 0.5 - 0.4);
+        cBox(innerX, 0.1, rs.lz, 0.28, 3.6, bD - 3.0, [0.92, 0.80, 0.58], [7, 0.55]);
+        // 注册实体碰撞体（仅建筑实心体块，中央 18m 商业步行峡谷与排间庭院巷道 100% 畅通可逛！）
+        cCol(colX, rs.lz, bW + 0.3, bD + 0.3, bName, rs.rowIdx === 0, H_BLDG + 2.8);
       }
-      mBox(-21.5, F2 + 5.1, mzMid, 14.0, 0.10, 0.26, [0.95, 0.42, 0.88], [5, 1.5]);
+    }
 
-      // ---- 3e. 2F 中央阳光露台咖啡观景区 ----
-      for (const kx of [-5.5, 0, 5.5]) {
-        mBox(kx, F2 + 0.04, -14.5, 1.25, 0.78, 1.25, wood);
-        mBox(kx, F2 + 0.82, -14.5, 1.35, 0.08, 1.35, [0.96, 0.94, 0.90]);
-        mBox(kx, F2 + 4.8, -14.5, 0.36, 0.28, 0.36, [1.0, 0.90, 0.58], [5, 1.5]);
+    // 4. 可真正步入行走的「2F 空中连廊天桥网络 + 中央大步梯 + 东南 2F 观景大露台」（复刻效果图灵魂！）
+    // 4a. 三座横跨中央商业峡谷的 2F 空中玻璃天桥（lx ∈ [-9.6, +9.6]，高 F2 = 4.45m，下方 4.1m 净空完全畅通！）
+    for (const bz of [-9.8, 3.0, 16.5]) {
+      const bSpanD = (bz === 3.0) ? 4.4 : 3.8;
+      cBox(0, F2 - 0.24, bz, 19.6, 0.28, bSpanD, ivoryFin);
+      addWalkDeck(...toW(0, bz), 19.6, bSpanD, yaw, baseY + F2 + 0.04, true);
+      // 两侧玻璃+深灰钢护栏
+      for (const s of [-1, 1]) {
+        cBox(0, F2 + 0.04, bz + s * (bSpanD * 0.5 - 0.08), 19.2, 0.96, 0.08, glassRail);
+        cBox(0, F2 + 1.00, bz + s * (bSpanD * 0.5 - 0.08), 19.4, 0.09, 0.12, steelDk);
       }
+    }
+    // 4b. 沿中央商业街两侧的 2F 连续外挑走廊（lx = ±8.4，纵向无缝串联全部 3 排楼宇与天桥！）
+    for (const side of [-1, 1]) {
+      const corX = side * 8.4;
+      cBox(corX, F2 - 0.24, 8.0, 2.6, 0.28, 49.0, ivoryFin);
+      addWalkDeck(...toW(corX, 8.0), 2.8, 49.4, yaw, baseY + F2 + 0.04, true);
+      // 内侧护栏（避开天桥接口）
+      cBox(corX - side * 1.22, F2 + 0.50, -3.4, 0.08, 0.92, 9.0, glassRail);
+      cBox(corX - side * 1.22, F2 + 0.50,  9.8, 0.08, 0.92, 9.2, glassRail);
+      cBox(corX - side * 1.22, F2 + 0.50, 22.8, 0.08, 0.92, 8.5, glassRail);
+    }
+    // 4c. 东南端 2F 抬升式观景大露台广场（lz ∈ [21.5, 32.5]，lx ∈ [-9.6, +9.6]，俯瞰校园与体育场！）
+    cBox(0, F2 - 0.26, 27.0, 19.6, 0.30, 11.2, plazaGrey, [8, 0]);
+    addWalkDeck(...toW(0, 27.0), 19.6, 11.4, yaw, baseY + F2 + 0.04, true);
+    // 2F 观景露台下方挑空方柱与东南缘安全玻璃护栏
+    for (const px of [-7.8, 0.0, 7.8]) {
+      cBox(px, 0.0, 31.8, 0.56, F2 - 0.24, 0.56, ivoryFin);
+    }
+    cBox(0, F2 + 0.50, 32.45, 19.4, 0.98, 0.09, glassRail);
+    cBox(0, F2 + 1.00, 32.45, 19.6, 0.10, 0.14, steelDk);
+    // 4d. 中央商业街景观大步梯（从 1F lz=13.5 拾级直登 2F 观景露台 lz=21.8！）
+    const stBotZ = 13.5, stTopZ = 21.8, nStair = 16;
+    const stStepD = (stTopZ - stBotZ) / nStair;
+    for (let i = 0; i < nStair; i++) {
+      const f = (i + 0.5) / nStair;
+      const sz = stBotZ + (stTopZ - stBotZ) * f;
+      const sy = F2 * f;
+      cBox(0, 0.0, sz, 6.2, sy + 0.14, stStepD + 0.08, [0.85, 0.84, 0.81]);
+      for (const hs of [-1, 1]) {
+        cBox(hs * 3.05, sy + 0.14, sz, 0.10, 1.02, stStepD + 0.04, steelDk);
+      }
+    }
+    addWalkRamp(...toW(0, stBotZ), baseY + 0.05, ...toW(0, stTopZ), baseY + F2 + 0.05, 3.1, false);
 
-      // ---- 3f. 2F 右侧可步入「2F 相院书吧 · 桌游空间」(实木书架墙 + 4 组暖灯桌游自习大长桌！) ----
-      mBox(21.5, F2 + 0.02, mzMid, 20.4, 0.04, 21.0, [0.84, 0.76, 0.64]);
-      mBox(21.5, F2 + 0.06, mzBack + 0.8, 17.5, 3.6, 0.65, wood); // 顶天立地实木大书柜
-      for (const sy of [0.9, 1.8, 2.7]) mBox(21.5, F2 + sy, mzBack + 1.15, 16.5, 0.32, 0.16, [0.82, 0.32, 0.24]);
-      for (const tx of [16.5, 25.5]) {
-        for (const tz of [-16.0, -23.5]) {
-          mBox(tx, F2 + 0.06, tz, 3.2, 0.76, 1.55, wood); // 桌游自习大木桌
-          mBox(tx, F2 + 0.84, tz, 0.26, 0.48, 0.26, [1.0, 0.90, 0.56], [5, 1.45]); // 桌游暖光台灯
+    // 5. 商业步行街活力细节：露天阳伞咖啡座、庭院花箱绿植、入口集市小亭 + 招牌（科技楼 / 青春商场 / 8家特色商铺！）
+    for (const uz of [-22.0, -14.5, -4.5, 8.6]) {
+      for (const ux of [-4.6, 4.6]) {
+        cBox(ux, 0.04, uz, 0.10, 2.55, 0.10, steelDk);
+        cBox(ux, 0.76, uz, 1.15, 0.08, 1.15, woodDeck);
+        cBox(ux, 2.48, uz, 2.65, 0.14, 2.65, (ux < 0) ? [0.92, 0.78, 0.44] : [0.95, 0.92, 0.84]);
+      }
+    }
+    // 排间巷道花坛绿植
+    for (const side of [-1, 1]) {
+      for (const az of [-0.6, 17.2]) {
+        for (const ax of [side * 22.0, side * 46.0]) {
+          cBox(ax, 0.04, az, 6.4, 0.46, 2.0, [0.84, 0.82, 0.78]);
+          addShrubCluster(...toW(ax, az), baseY + 0.72, 1.15, [0.18, 0.46, 0.18], [0.28, 0.60, 0.22]);
         }
       }
+    }
 
-      // 4. 西翼超长 2 层全可步入沿街商业楼（x=-33..-21, z=-6..+29，1F 理发店+奶茶咖啡，2F 连通环绕观景露台长廊！）
-      const wX = -27.0;
-      mBox(-33.0, 0, 11.5, 0.60, 9.6, 35.6, cream); mCol(-33.0, 11.5, 0.9, 35.8, '商业街西外墙');
-      mBox(wX, 0, -6.2, 12.0, 9.6, 0.60, cream);    mCol(wX, -6.2, 12.2, 0.9, '西翼北墙');
-      mBox(wX, 0, 11.5, 11.8, 4.7, 0.40, wallIn);   mCol(wX, 11.5, 11.8, 0.6, '西翼隔墙');
-      mBox(wX, 0, 29.2, 12.0, 9.6, 0.60, cream);    mCol(wX, 29.2, 12.2, 0.9, '西翼南墙');
-      for (const lz of [-5.8, 2.8, 11.5, 20.2, 28.8]) {
-        mBox(-21.2, 0, lz, 0.68, 9.6, 0.68, cream);
-        mCol(-21.2, lz, 0.85, 0.85, '西翼立柱');
+    // 6. 建筑主标识与商业街店铺发光招牌（克制精致，白昼夜景皆美观）
+    if (signage) {
+      // 西列「科技楼 · 创新中心」朝向友谊路 & 校园大路双面主牌
+      const [tw1x, tw1z] = toW(-36.2, -16.8);
+      signage.addSignQuad(tw1x, baseY + H_BLDG - 1.2, tw1z, 18.0, 2.9, -fnx, -fnz, 'tech_building_sign', 0.68);
+      const [tw2x, tw2z] = toW(-36.2, 31.9);
+      signage.addSignQuad(tw2x, baseY + H_BLDG - 1.2, tw2z, 18.0, 2.9, fnx, fnz, 'tech_building_sign', 0.68);
+      // 东列「数科院商业街 · 青春商场」朝向友谊路 & 校园大路双面主牌
+      const [mw1x, mw1z] = toW(36.2, -16.8);
+      signage.addSignQuad(mw1x, baseY + H_BLDG - 1.2, mw1z, 18.5, 2.9, -fnx, -fnz, 'mall_street_sign', 0.55);
+      const [mw2x, mw2z] = toW(36.2, 31.9);
+      signage.addSignQuad(mw2x, baseY + H_BLDG - 1.2, mw2z, 18.5, 2.9, fnx, fnz, 'mall_street_sign', 0.55);
+      // 中央商业峡谷两侧 1F 特色商铺招牌（面向中央步行街！）
+      const westShops = [[-9.8, 'shop_milktea'], [8.6, 'shop_barber'], [25.8, 'shop_gym']];
+      const eastShops = [[-9.8, 'shop_snacks'], [8.6, 'shop_esports'], [25.8, 'shop_billiards']];
+      for (const [sz, slot] of westShops) {
+        const [sx, sZ] = toW(-9.05, sz);
+        signage.addSignQuad(sx, baseY + 3.65, sZ, 8.6, 1.38, rux, ruz, slot, 0.35);
       }
-      // 西翼 2F 整层楼板 + 面向内街的 3.4m 宽可步入 2F 观景露台连廊（无缝连通主商场 2F！）
-      mBox(-25.2, F2 - 0.36, 11.5, 15.8, 0.38, 35.8, cream);
-      addWalkDeck(...toW(-19.5, 11.5), 4.4, 36.2, yaw, baseY + F2 + 0.04, true);
-      mBox(-17.4, F2 + 0.04, 11.5, 0.14, 0.14, 35.6, goldTrim);
-      mBox(-17.4, F2 + 1.06, 11.5, 0.10, 0.10, 35.6, goldTrim);
-      mBox(-27.2, F2, 11.5, 11.4, 4.4, 35.4, cream);
-      mBox(wX, 9.5, 11.5, 13.0, 0.52, 36.4, warmBrick);
-      mBox(wX, 10.02, 11.5, 13.1, 0.16, 36.5, goldTrim, [7, 1.38]);
-      for (const lz of [2.6, 20.4]) {
-        mBox(-21.35, F2 + 0.65, lz, 0.20, 2.8, 14.2, shopWin, [7, 1.30]);
-        mBox(-20.25, 4.35, lz, 1.75, 0.18, 15.8, lz < 11 ? [0.20, 0.42, 0.78] : [0.88, 0.36, 0.18]);
+      for (const [sz, slot] of eastShops) {
+        const [sx, sZ] = toW(9.05, sz);
+        signage.addSignQuad(sx, baseY + 3.65, sZ, 8.6, 1.38, -rux, -ruz, slot, 0.35);
       }
-      // 西翼 2F 观景长廊露天咖啡座
-      for (const lz of [0.5, 8.5, 16.5, 24.5]) {
-        mBox(-19.2, F2 + 0.04, lz, 0.92, 0.76, 0.92, wood);
-      }
-      if (signage) {
-        const [sbX, sbZ] = toW(-20.55, 2.6);
-        signage.addSignQuad(sbX, baseY + 4.92, sbZ, 9.6, 1.55, rux, ruz, 'shop_barber', 0.0);
-        const [mtX, mtZ] = toW(-20.55, 20.4);
-        signage.addSignQuad(mtX, baseY + 4.92, mtZ, 9.6, 1.55, rux, ruz, 'shop_milktea', 0.0);
-      }
-      // ---- 4a. 西翼北段 1F「潮剪造型 · 理发店」(三色转灯柱 + 5 组发光理发镜台 & 黑色液压理发椅！) ----
-      mBox(wX, 0.01, 2.6, 11.4, 0.04, 17.2, [0.94, 0.94, 0.92]);
-      mBox(-20.5, 0.95, -4.8, 0.34, 0.34, 0.34, [0.90, 0.16, 0.18], [5, 1.25]);
-      mBox(-20.5, 1.29, -4.8, 0.34, 0.34, 0.34, [0.98, 0.98, 0.98], [5, 1.25]);
-      mBox(-20.5, 1.63, -4.8, 0.34, 0.34, 0.34, [0.16, 0.44, 0.92], [5, 1.25]);
-      mBox(-20.5, 0.05, -4.8, 0.24, 0.90, 0.24, [0.76, 0.78, 0.82]);
-      for (let i = 0; i < 5; i++) {
-        const bz = -3.4 + i * 3.0;
-        mBox(-32.1, 0.05, bz, 0.80, 0.88, 1.95, wood);
-        mBox(-32.48, 1.05, bz, 0.08, 1.62, 1.32, [0.82, 0.92, 0.98], [5, 1.18]);
-        mBox(-30.1, 0.05, bz, 0.64, 0.46, 0.64, [0.72, 0.75, 0.78]);
-        mBox(-30.1, 0.51, bz, 0.78, 0.52, 0.78, [0.16, 0.17, 0.20]);
-        mBox(-29.75, 0.86, bz, 0.16, 0.58, 0.74, [0.18, 0.19, 0.22]);
-      }
-      mBox(-25.2, 0.05, 10.0, 5.4, 0.50, 1.05, [0.24, 0.46, 0.68]);
-      for (const lz of [-1.2, 6.2]) mBox(wX, 4.50, lz, 7.6, 0.08, 0.36, [1.0, 0.97, 0.92], [5, 1.55]);
+      // 2F 天桥两侧「青春影院 KTV / 数科院书吧桌游」招牌
+      const [c2x, c2z] = toW(-9.05, 8.6);
+      signage.addSignQuad(c2x, baseY + F2 + 3.25, c2z, 8.4, 1.32, rux, ruz, 'shop_cinema', 0.30);
+      const [b2x, b2z] = toW(9.05, 8.6);
+      signage.addSignQuad(b2x, baseY + F2 + 3.25, b2z, 8.4, 1.32, -rux, -ruz, 'shop_bookbar', 0.30);
+    }
 
-      // ---- 4b. 西翼南段 1F「校园奶茶 · 咖啡屋」 ----
-      mBox(wX, 0.01, 20.4, 11.4, 0.04, 17.2, [0.88, 0.80, 0.70]);
-      mBox(-29.5, 0.05, 20.4, 1.40, 1.08, 12.2, wood);
-      mBox(-29.5, 1.14, 20.4, 1.50, 0.08, 12.3, [0.96, 0.94, 0.90]);
-      mBox(-32.0, 2.35, 20.4, 0.12, 1.05, 9.8, [1.0, 0.92, 0.74], [5, 1.38]);
-      for (let i = 0; i < 4; i++) {
-        const lz = 14.5 + i * 3.9;
-        mBox(-24.2, 0.05, lz, 1.05, 0.76, 1.05, wood);
-        mBox(-24.2, 3.65, lz, 0.38, 0.30, 0.38, [1.0, 0.88, 0.55], [5, 1.55]);
-      }
-
-      // 5. 东翼超长 2 层全可步入沿街商业楼（x=+21..+33, z=-6..+29，1F 电竞馆+零食文创，2F 连通环绕观景露台长廊！）
-      const eX = 27.0;
-      mBox(33.0, 0, 11.5, 0.60, 9.6, 35.6, [0.94, 0.88, 0.80]); mCol(33.0, 11.5, 0.9, 35.8, '商业街东外墙');
-      mBox(eX, 0, -6.2, 12.0, 9.6, 0.60, [0.94, 0.88, 0.80]);   mCol(eX, -6.2, 12.2, 0.9, '东翼北墙');
-      mBox(eX, 0, 11.5, 11.8, 4.7, 0.40, wallIn);               mCol(eX, 11.5, 11.8, 0.6, '东翼隔墙');
-      mBox(eX, 0, 29.2, 12.0, 9.6, 0.60, [0.94, 0.88, 0.80]);   mCol(eX, 29.2, 12.2, 0.9, '东翼南墙');
-      for (const lz of [-5.8, 2.8, 11.5, 20.2, 28.8]) {
-        mBox(21.2, 0, lz, 0.68, 9.6, 0.68, [0.94, 0.88, 0.80]);
-        mCol(21.2, lz, 0.85, 0.85, '东翼立柱');
-      }
-      mBox(25.2, F2 - 0.36, 11.5, 15.8, 0.38, 35.8, [0.94, 0.88, 0.80]);
-      addWalkDeck(...toW(19.5, 11.5), 4.4, 36.2, yaw, baseY + F2 + 0.04, true);
-      mBox(17.4, F2 + 0.04, 11.5, 0.14, 0.14, 35.6, goldTrim);
-      mBox(17.4, F2 + 1.06, 11.5, 0.10, 0.10, 35.6, goldTrim);
-      mBox(27.2, F2, 11.5, 11.4, 4.4, 35.4, [0.94, 0.88, 0.80]);
-      mBox(eX, 9.5, 11.5, 13.0, 0.52, 36.4, warmBrick);
-      mBox(eX, 10.02, 11.5, 13.1, 0.16, 36.5, goldTrim, [7, 1.38]);
-      for (const lz of [2.6, 20.4]) {
-        mBox(21.35, F2 + 0.65, lz, 0.20, 2.8, 14.2, shopWin, [7, 1.30]);
-        mBox(20.25, 4.35, lz, 1.75, 0.18, 15.8, lz < 11 ? [0.46, 0.22, 0.78] : [0.94, 0.52, 0.14]);
-      }
-      for (const lz of [0.5, 8.5, 16.5, 24.5]) {
-        mBox(19.2, F2 + 0.04, lz, 0.92, 0.76, 0.92, wood);
-      }
-      if (signage) {
-        const [esX, esZ] = toW(20.55, 2.6);
-        signage.addSignQuad(esX, baseY + 4.92, esZ, 9.6, 1.55, -rux, -ruz, 'shop_esports', 0.0);
-        const [snX, snZ] = toW(20.55, 20.4);
-        signage.addSignQuad(snX, baseY + 4.92, snZ, 9.6, 1.55, -rux, -ruz, 'shop_snacks', 0.0);
-      }
-      // ---- 5a. 东翼北段 1F「青春电竞馆 · 网咖」(12 台 RGB 发光电竞电脑长桌 + 红黑电竞椅！) ----
-      mBox(eX, 0.01, 2.6, 11.4, 0.04, 17.2, [0.14, 0.12, 0.20]);
-      for (const lz of [-1.2, 6.2]) mBox(eX, 4.50, lz, 7.8, 0.08, 0.28, [0.72, 0.36, 1.0], [5, 1.68]);
-      for (const ex of [25.0, 29.8]) {
-        mBox(ex, 0.05, 2.6, 1.10, 0.78, 14.2, darkSteel);
-        for (let k = 0; k < 6; k++) {
-          const pz = -3.4 + k * 2.38;
-          mBox(ex, 0.86, pz, 0.10, 0.46, 0.78, [0.32, 0.88, 1.0], [5, 1.48]);
-          mBox(ex - 0.96, 0.05, pz, 0.58, 0.50, 0.58, [0.84, 0.16, 0.24]);
-          mBox(ex - 1.20, 0.55, pz, 0.14, 0.70, 0.54, [0.16, 0.18, 0.22]);
-        }
-      }
-      // ---- 5b. 东翼南段 1F「零食百货 · 文创馆」(4 排超长缤纷货架 + 靠墙发光饮料冷柜！) ----
-      mBox(eX, 0.01, 20.4, 11.4, 0.04, 17.2, [0.96, 0.94, 0.88]);
-      const shelfCols = [[0.94, 0.48, 0.18], [0.22, 0.68, 0.46], [0.86, 0.24, 0.34], [0.22, 0.50, 0.86]];
-      for (let r = 0; r < 4; r++) {
-        const sx = 23.4 + r * 2.25;
-        mBox(sx, 0.05, 20.4, 0.72, 1.90, 13.0, [0.92, 0.90, 0.86]);
-        mBox(sx, 1.95, 20.4, 0.78, 0.14, 13.1, shelfCols[r]);
-      }
-      mBox(32.0, 0.05, 20.4, 0.90, 2.15, 11.5, [0.94, 0.98, 1.0], [5, 1.22]);
-      for (const lz of [16.5, 24.5]) mBox(eX, 4.50, lz, 7.8, 0.08, 0.36, [1.0, 0.97, 0.90], [5, 1.55]);
-
-      // 6. 中央超宽阔商业步行内街（中心大型景观喷泉 + 8 座阳伞咖啡座 + 5 排暖黄星空灯串！）
-      mBox(0, 0.04, 13.5, 8.2, 0.56, 8.2, [0.88, 0.84, 0.78]);
-      mBox(0, 0.56, 13.5, 7.0, 0.10, 7.0, [0.24, 0.66, 0.84]);
-      mBox(0, 0.60, 13.5, 2.0, 1.65, 2.0, [0.92, 0.88, 0.82]);
-      mBox(0, 2.25, 13.5, 0.68, 0.68, 0.68, goldTrim, [5, 1.55]);
-      for (const ulz of [6.5, 13.5, 20.5, 26.5]) {
-        for (const ulx of [-10.5, 10.5]) {
-          mBox(ulx, 0, ulz, 0.12, 2.75, 0.12, [0.32, 0.34, 0.38]);
-          mBox(ulx, 0.78, ulz, 1.28, 0.08, 1.28, [0.95, 0.93, 0.88]);
-          mBox(ulx, 2.68, ulz, 2.95, 0.14, 2.95, ulx < 0 ? [0.90, 0.38, 0.24] : [0.95, 0.72, 0.22]);
-        }
-      }
-      for (const lz of [2.5, 9.0, 15.5, 22.0, 28.0]) {
-        mBox(0, 7.4, lz, 35.5, 0.05, 0.05, [0.20, 0.22, 0.24]);
-        for (let b = -6; b <= 6; b++) {
-          mBox(b * 2.5, 7.15, lz, 0.24, 0.24, 0.24, [0.58, 0.56, 0.52]);
-        }
-      }
-      addNoFoliageBox(cx, cz, pW + 5.0, pD + 6.0, yaw);
-    })();
+    addNoFoliageBox(cx, cz, plW + 6.0, plD + 6.0, yaw);
   })();
 
   // 图书馆前至运动场 & 图书馆东翼至三岭6栋弯道高坡主道「防坠落实体安全护栏」（沿用户红线精准紧贴悬崖路缘，实体碰撞防掉落山下！）
@@ -6869,7 +6741,7 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
 
   /* ---------------- 实拍薄荷青共享电单车（含一岭/二岭/三岭/四岭专属扫码停车点！） ---------------- */
   const bikePalette = [
-    { label: '相院薄荷青电驴', body: [0.34, 0.88, 0.88], accent: [0.54, 0.57, 0.60] },
+    { label: '数科院薄荷青电驴', body: [0.34, 0.88, 0.88], accent: [0.54, 0.57, 0.60] },
     { label: '校园小蓝电驴', body: [0.14, 0.66, 0.96], accent: [0.62, 0.65, 0.68] },
     { label: '校园小黄电驴', body: [0.98, 0.78, 0.14], accent: [0.22, 0.24, 0.26] }
   ];
@@ -6888,7 +6760,7 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
 
   const [wbX, wbZ] = axPt(190, -12.5);
   bikes.unshift({
-    id: 99, label: '相院迎宾薄荷青', body: [0.34, 0.88, 0.88], accent: [0.56, 0.59, 0.62],
+    id: 99, label: '数科院迎宾薄荷青', body: [0.34, 0.88, 0.88], accent: [0.56, 0.59, 0.62],
     x: wbX, z: wbZ, yaw: spawnYaw, pitch: 0, roll: 0,
     homeX: wbX, homeZ: wbZ,
     needScan: true, scanCost: 1, unlocked: false, ridge: '中轴迎宾大道',
@@ -8002,11 +7874,11 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
   const _dynArr = [];
   const _ringArr = [];
 
-  function buildDynamicVerts(time, activeBikeId, activeBusId, extraBuilder, rainLevel) {
+  function buildDynamicVerts(time, activeBikeId, activeBusId, extraBuilder, rainLevel, assamActive) {
     _dynArr.length = 0;
     const dyn = _dynArr;
-    // 阿萨姆场景：雨天仅动态生成轻量化飞溅奶盖泡沫粒子（大面积激流本体已静态常驻 GPU assamBuf，零 CPU 拷贝！）
-    if (rainLevel && rainLevel > 0.08) {
+    // 阿萨姆场景（已默认隐藏，仅在 assamActive 开启时生成飞溅奶盖泡沫粒子）
+    if (assamActive && rainLevel && rainLevel > 0.08) {
       const foamCol = [0.94, 0.84, 0.66];
       const mudDrop = [0.76, 0.48, 0.19];
       for (let i = 0; i < assamSplashPts.length; i++) {
