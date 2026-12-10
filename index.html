@@ -529,8 +529,10 @@
   </div>
   <div class="hud-tools">
     <button type="button" data-time="6.5" data-rain="0">清晨</button>
+    <button type="button" data-time="6.40" data-rain="0" data-mood="mist">🌫️ 晨雾</button>
     <button type="button" data-time="14.5" data-rain="0">晴午</button>
     <button type="button" data-time="17.70" data-rain="0">晚霞</button>
+    <button type="button" data-time="17.88" data-rain="0" data-mood="supersunset">🔥 超级晚霞</button>
     <button type="button" data-time="21.3" data-rain="0">夜景</button>
     <button type="button" data-time="1.0" data-rain="0">深夜</button>
     <button type="button" data-time="20.5" data-rain="1">雨夜</button>
@@ -864,6 +866,9 @@
 
 <!-- 游戏内常驻作者署名与反馈角标 -->
 <div id="author-badge-bar" style="position:fixed;right:14px;bottom:34px;z-index:45;display:flex;align-items:center;gap:8px">
+  <button id="btn-quality-badge" type="button" title="点击切换画质：电影级 / 高清 / 标准" style="display:flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;border:1px solid rgba(168,85,247,.48);background:rgba(10,18,32,.72);backdrop-filter:blur(8px);color:#e9d5ff;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35)">
+    <span>🎞️</span><span>画质：电影级</span>
+  </button>
   <button id="btn-feedback-badge" type="button" title="点击提交建议或校园实景素材" style="display:flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;border:1px solid rgba(56,189,248,.45);background:rgba(10,18,32,.72);backdrop-filter:blur(8px);color:#bae6fd;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35)">
     <span>💬</span><span>反馈/投稿</span>
   </button>
@@ -947,20 +952,21 @@
 
 <div id="err"></div>
 
-<script src="js/shaders.js?v=20261204a"></script>
+<script src="js/shaders.js?v=20261211t"></script>
 <script src="js/audio.js?v=20261203g"></script>
-<script src="js/terrain.js?v=20261202x"></script>
-<script src="js/signage.js?v=20261204a"></script>
-<script src="js/world.js?v=20261204d"></script>
+<script src="js/terrain.js?v=20261211d"></script>
+<script src="js/signage.js?v=20261211j"></script>
+<script src="js/world.js?v=20261211v"></script>
 <script src="js/easter_dorm416.js?v=20261204a"></script>
+<script src="js/dorm_rooms.js?v=20261211r"></script>
 <script src="js/easter_timecapsule.js?v=20261203g"></script>
-<script src="js/player.js?v=20261204b"></script>
+<script src="js/player.js?v=20261211u"></script>
 <script src="js/classrooms.js?v=20261204b"></script>
 <script src="js/gameplay.js?v=20261204a"></script>
 <script src="js/easter_eggs.js?v=20261204a"></script>
 <script src="js/mode_manager.js?v=20261204a"></script>
-<script src="js/ui.js?v=20261204c"></script>
-<script src="js/main.js?v=20261204c"></script>
+<script src="js/ui.js?v=20261211s"></script>
+<script src="js/main.js?v=20261211v"></script>
 <script>
 (function(){
   const modal = document.getElementById('author-modal');
