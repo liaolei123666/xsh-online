@@ -44,7 +44,7 @@ window.XSH.createTerrain = function (hm, sizeM) {
     const rx = x - ST_CX, rz = z - ST_CZ;
     const lx = rx * ST_DX + rz * ST_DZ;
     const lz = rx * ST_ZX + rz * ST_ZZ;
-    if (lx < -64 || lx > 134 || lz < -108 || lz > 108) return h;
+    if (lx < -72 || lx > 134 || lz < -108 || lz > 108) return h;
     // 主跑道+足球场长轴完整覆盖南北双半圆弯道(lz = ±81m -> 平场至 ±84m，柔坡至 ±106m，彻底杜绝弯道跑道悬空！)；
     // 东侧篮球场/羽毛球场(lx > 46m)保持 ±54m 过渡至 ±74m，避开二岭2-6/2-7栋
     const tEast = smoothstep(42.0, 50.0, lx);
@@ -54,14 +54,14 @@ window.XSH.createTerrain = function (hm, sizeM) {
     const absZ = Math.abs(lz);
     if (absZ > zFlat) wz = 1.0 - smoothstep(zFlat, zFade, absZ);
     // 沿东西横截面定义精确标高（球场与高台下方预留 0.45m 净空，确保 13.9m 粗网格永不探出球场！）
-    // [-48..+44]: 田径场跑道与足球场 (ST_BASE_Y)
+    // [-56..+44]: 西侧大看台 + 无缝前广场 + 田径场跑道与足球场 (ST_BASE_Y)
     // [+44..+74.5]: 齐平篮球场下方净空 (ST_BASE_Y - 0.45)
     // [+74.5..+83.5]: 7级观赛大台阶下方平滑爬升 (-0.45 -> +2.55m)
     // [+83.5..+110.0]: 高台观景小道 + 全部6片后排羽毛球场及外侧裕量 (+2.55m)
     let targetY = ST_BASE_Y;
     let wx = 1.0;
-    if (lx < -48) {
-      wx = smoothstep(-64, -48, lx);
+    if (lx < -56) {
+      wx = smoothstep(-72, -56, lx);
       targetY = ST_BASE_Y;
     } else if (lx <= 44.0) {
       wx = 1.0;

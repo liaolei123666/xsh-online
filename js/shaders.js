@@ -15,6 +15,7 @@ window.XSH.SHADERS = {
   layout(location=4) in vec2 aWall;
   layout(location=5) in vec2 aParam;
   uniform mat4 uMVP;
+  uniform mat4 uLightVP;
   uniform vec3 uCam;
   uniform float uTime;
   uniform vec4 uSeasonW; // (春, 夏, 秋, 冬) 权重和=1
@@ -24,6 +25,7 @@ window.XSH.SHADERS = {
   out vec3 vWorld;
   out vec2 vWall;
   out vec2 vParam;
+  out vec4 vShadowPos;
   void main() {
     vec3 pos = aPos;
     int st = int(floor(aParam.x + 0.5));
@@ -40,6 +42,11 @@ window.XSH.SHADERS = {
       float sway = sin(uTime * 2.1 + aPos.x * 0.28 + aPos.z * 0.22) * (0.075 * tip * alive);
       pos.x += sway;
       pos.z += sway * 0.6;
+    } else if (st == 11) {
+      // 树冠与灌木微风轻柔呼吸摆动（消除静态硬块感）
+      float tSway = sin(uTime * 1.35 + aPos.x * 0.21 + aPos.z * 0.19 + aPos.y * 0.35) * 0.042;
+      pos.x += tSway;
+      pos.z += tSway * 0.65;
     } else if (st == 13) {
       if (aWall.y > 0.5) {
         // 飘落紫荆花瓣仅在春季盛放期（及冬末极少量早蕾）出现，夏/秋季自动隐藏
@@ -58,6 +65,7 @@ window.XSH.SHADERS = {
     vWorld = pos;
     vWall = aWall;
     vParam = aParam;
+    vShadowPos = uLightVP * vec4(pos, 1.0);
     gl_Position = uMVP * vec4(pos, 1.0);
   }`,
 
@@ -69,8 +77,15 @@ window.XSH.SHADERS = {
   in vec3 vWorld;
   in vec2 vWall;
   in vec2 vParam;
+  in vec4 vShadowPos;
 
   uniform sampler2D uTex;
+  uniform sampler2D uDetailTex;
+  uniform sampler2D uShadowMap;
+  uniform float uShadowEnabled;
+  uniform float uShadowStrength;
+  uniform float uShadowTexel;
+  uniform float uPostFx;
   uniform float uUseTex;
   uniform vec3 uLight;
   uniform vec3 uSunCol;
@@ -82,6 +97,8 @@ window.XSH.SHADERS = {
   uniform float uNight;
   uniform float uLateNight; // 1.0 = 凌晨 00:00~05:30 全校熄灯，仅路灯与部分熬夜宿舍亮灯！
   uniform float uRain;
+  uniform float uMist;
+  uniform float uSuperSunset;
   uniform float uAssam;
   uniform float uDrone;
   uniform float uTime;
@@ -108,6 +125,50 @@ window.XSH.SHADERS = {
   float fbm2(vec2 p) {
     return vnoise(p) * 0.65 + vnoise(p * 2.13 + vec2(17.1, 31.7)) * 0.35;
   }
+  // 12-Tap 随机旋转泊松盘 PCF 实时软阴影（自然日光半影，无网格条纹 + 边缘柔滑渐隐）
+  float sampleShadowPCF(vec4 sp, float ndl) {
+    if (uShadowEnabled < 0.5 || uShadowStrength < 0.01) return 1.0;
+    vec3 proj = sp.xyz / max(sp.w, 1e-5) * 0.5 + 0.5;
+    if (proj.z > 0.999 || proj.z < 0.0) return 1.0;
+    float edge = max(abs(proj.x - 0.5), abs(proj.y - 0.5));
+    if (edge >= 0.5) return 1.0;
+    float fade = 1.0 - smoothstep(0.40, 0.495, edge);
+    float bias = max(0.00050, 0.0022 * (1.0 - ndl));
+    float curD = proj.z - bias;
+    float ang = hash21(gl_FragCoord.xy) * 6.2831853;
+    float cs = cos(ang), sn = sin(ang);
+    mat2 rot = mat2(cs, -sn, sn, cs);
+    float r = uShadowTexel * 1.65;
+    float occ = 0.0;
+    occ += step(curD, texture(uShadowMap, proj.xy + rot * vec2(-0.326, -0.406) * r).r);
+    occ += step(curD, texture(uShadowMap, proj.xy + rot * vec2(-0.840, -0.074) * r).r);
+    occ += step(curD, texture(uShadowMap, proj.xy + rot * vec2(-0.696,  0.457) * r).r);
+    occ += step(curD, texture(uShadowMap, proj.xy + rot * vec2(-0.203,  0.621) * r).r);
+    occ += step(curD, texture(uShadowMap, proj.xy + rot * vec2( 0.962, -0.195) * r).r);
+    occ += step(curD, texture(uShadowMap, proj.xy + rot * vec2( 0.473, -0.480) * r).r);
+    occ += step(curD, texture(uShadowMap, proj.xy + rot * vec2( 0.519,  0.767) * r).r);
+    occ += step(curD, texture(uShadowMap, proj.xy + rot * vec2( 0.185, -0.893) * r).r);
+    occ += step(curD, texture(uShadowMap, proj.xy + rot * vec2( 0.507,  0.064) * r).r);
+    occ += step(curD, texture(uShadowMap, proj.xy + rot * vec2( 0.896,  0.412) * r).r);
+    occ += step(curD, texture(uShadowMap, proj.xy + rot * vec2(-0.322, -0.933) * r).r);
+    occ += step(curD, texture(uShadowMap, proj.xy + rot * vec2(-0.792, -0.598) * r).r);
+    float lit = occ / 12.0;
+    return mix(1.0, lit, fade * uShadowStrength);
+  }
+  // 轻量物理环境反射（模拟天空/地平线/夕阳/超级火烧云/晨雾/夜空 IBL）
+  vec3 evalEnvReflection(vec3 R) {
+    float ry = clamp(R.y, 0.0, 1.0);
+    vec3 skyR = mix(uFogCol * 1.08, uSkyAmb * 1.48, pow(ry, 0.52));
+    float sunsetF = max((1.0 - smoothstep(0.02, 0.42, abs(uLight.y - 0.08))) * (1.0 - uNight), uSuperSunset);
+    float sunR = max(dot(R, uLight), 0.0);
+    vec3 sunsetTint = mix(vec3(1.0, 0.52, 0.22), vec3(1.15, 0.36, 0.26), uSuperSunset);
+    skyR += sunsetTint * pow(sunR, 4.0) * sunsetF * (0.68 + uSuperSunset * 0.65);
+    skyR += uSunCol * pow(sunR, 26.0) * 0.58 * (1.0 - uNight) * (1.0 - uRain * 0.7);
+    skyR = mix(skyR, vec3(0.86, 0.90, 0.95), uMist * 0.42 * (1.0 - ry * 0.5));
+    vec3 gndR = mix(uGndAmb * 0.85, vec3(0.18, 0.15, 0.12), uNight * 0.6);
+    vec3 env = mix(gndR, skyR, smoothstep(-0.18, 0.14, R.y));
+    return mix(env, env * 0.55 + vec3(0.22, 0.17, 0.11), uNight * 0.55);
+  }
 
   void main() {
     if (uFlat > 0.5 && uUseTex < 0.5) {
@@ -121,6 +182,8 @@ window.XSH.SHADERS = {
     vec3 emissive = vec3(0.0);
     float specBoost = 0.0;
     float roughness = 0.85;
+    float envReflAmt = 0.0;
+    float sssAmt = 0.0;
     vec3 n = normalize(vNrm);
     vec3 V = normalize(uCam - vWorld);
 
@@ -228,8 +291,9 @@ window.XSH.SHADERS = {
       if (isWater > 0.1) {
         float rip = vnoise(vWorld.xz * 2.4 + vec2(uTime * 0.7, -uTime * 0.45));
         g = mix(g, sat * (0.92 + 0.18 * rip) + vec3(0.03, 0.05, 0.08) * rip, isWater);
-        specBoost = isWater * 0.55;
-        roughness = mix(roughness, 0.18, isWater);
+        specBoost = isWater * 0.65;
+        roughness = mix(roughness, 0.14, isWater);
+        envReflAmt = max(envReflAmt, isWater * 0.55);
       }
 
       float bX = (vnoise(vWorld.xz * 3.2 + vec2(0.15, 0.0)) - vnoise(vWorld.xz * 3.2 - vec2(0.15, 0.0))) * (0.12 * nearF + 0.06 * steep);
@@ -242,8 +306,12 @@ window.XSH.SHADERS = {
         g *= 1.0 - wet * 0.24;
         float rip = sin(length(fract(vWorld.xz * 0.85) - 0.5) * 32.0 - uTime * 9.0) * 0.5 + 0.5;
         float wetShine = wet * (0.45 + 0.55 * puddle) * (1.0 - grassMask * 0.65);
-        specBoost = max(specBoost, wetShine * 0.85);
-        roughness = mix(roughness, 0.12, wetShine);
+        specBoost = max(specBoost, wetShine * 0.90);
+        roughness = mix(roughness, 0.10, wetShine);
+        envReflAmt = max(envReflAmt, wetShine * 0.68);
+        // 动态雨滴涟漪微法线扰动
+        float ripX = cos(length(fract(vWorld.xz * 0.85) - 0.5) * 32.0 - uTime * 9.0) * wetShine * microF * 0.07;
+        n = normalize(n + vec3(ripX, 0.0, -ripX * 0.8));
         vec3 reflCol = mix(uSkyAmb * 1.15, vec3(0.42, 0.34, 0.22), uNight * 0.55);
         g = mix(g, g * 0.65 + reflCol * (0.42 + 0.12 * rip * microF), wetShine * 0.42);
         // 阿萨姆黄泥山雨天效果（仅在 uAssam > 0.05 时启用，正常雨天保持清透湿润地面！）
@@ -261,7 +329,13 @@ window.XSH.SHADERS = {
       }
 
       float gLum = dot(g, vec3(0.299, 0.587, 0.114));
-      g = mix(vec3(gLum), g, 1.14);
+      // 融合 512x512 无缝实景 PBR 微纹理（消除卫星图近看模糊，赋予草坪/路面实拍颗粒感！）
+      vec3 detG = texture(uDetailTex, vWorld.xz * 0.19).rgb;
+      vec3 detFine = texture(uDetailTex, vWorld.xz * 0.72).rgb;
+      float microGrain = mix(1.0, (0.86 + 0.28 * detG.r) * (0.92 + 0.16 * detFine.b), nearF * 0.85);
+      g *= microGrain;
+      // 柔和自然化亚热带实拍色温（避免合成荧光绿，贴近无人机航拍实景！）
+      g = mix(vec3(dot(g, vec3(0.299, 0.587, 0.114))), g, 1.06);
       base = g * vCol;
     } else if (style == 5) {
       float glow = max(0.35, vParam.y);
@@ -302,8 +376,9 @@ window.XSH.SHADERS = {
         specBoost = 0.34;
         roughness = 0.34;
       } else if (vParam.y > 1.5) {
-        // 校园山坡水泥马路（参考实拍 #20/#21/#77：浅暖灰混凝土板块 + 横向黑胶伸缩缝 + 纵向中缝 + 轻微胎痕）
-        float grain = 0.90 + 0.16 * vnoise(vWorld.xz * 7.5) + 0.08 * vnoise(vWorld.xz * 24.0) * micro;
+        // 校园山坡水泥马路（参考实拍 #20/#21/#77：浅暖灰混凝土板块 + 横向黑胶伸缩缝 + 纵向中缝 + 轻微胎痕 + PBR微肌理）
+        vec3 detC = texture(uDetailTex, vWorld.xz * 0.28).rgb;
+        float grain = (0.88 + 0.22 * detC.r) * (0.94 + 0.12 * detC.g * micro);
         float slabJoint = 1.0 - smoothstep(0.0, 0.035, abs(fract(vWall.x / 5.2) - 0.5));
         float midJoint = 1.0 - smoothstep(0.0, 0.022, abs(vWall.y));
         float tireTrack = exp(-pow((abs(vWall.y) - 0.24) * 9.5, 2.0)) * 0.08;
@@ -323,17 +398,25 @@ window.XSH.SHADERS = {
           assamRoad = mix(assamRoad, vec3(0.94, 0.84, 0.68), rFoam * 0.58);
           base = mix(base, assamRoad, mudAmt);
         }
-        float wetGloss = clamp(0.14 + uRain * 0.80, 0.0, 1.0);
-        base *= 1.0 - uRain * 0.22;
-        vec3 skyRefl = mix(uFogCol * 0.9, vec3(0.95, 0.62, 0.34), smoothstep(0.0, 0.4, 1.0 - abs(uLight.y - 0.1)) * (1.0 - uNight));
+        float wetGloss = clamp(0.14 + uRain * 0.80 + uMist * 0.28, 0.0, 1.0);
+        base *= 1.0 - uRain * 0.22 - uMist * 0.06;
+        vec3 skyRefl = mix(uFogCol * 0.9, vec3(0.95, 0.62, 0.34), max(smoothstep(0.0, 0.4, 1.0 - abs(uLight.y - 0.1)) * (1.0 - uNight), uSuperSunset));
         skyRefl = mix(skyRefl, vec3(0.58, 0.46, 0.28), uNight * 0.72);
-        emissive += skyRefl * fresnel * wetGloss * (0.20 + 0.42 * uRain);
-        specBoost = 0.18 + uRain * 0.82;
-        roughness = mix(0.64, 0.12, uRain);
+        emissive += skyRefl * fresnel * wetGloss * (0.20 + 0.42 * uRain + 0.18 * uSuperSunset);
+        specBoost = 0.18 + uRain * 0.82 + uMist * 0.22;
+        roughness = mix(0.64, 0.12, max(uRain, uMist * 0.45));
+        envReflAmt = 0.10 + uRain * 0.62 + uMist * 0.24;
+        // 水泥路面细颗粒与伸缩缝微法线凹凸
+        float cBump = (vnoise(vWorld.xz * 9.5 + vec2(0.08, 0.0)) - vnoise(vWorld.xz * 9.5 - vec2(0.08, 0.0))) * 0.09 * micro;
+        n = normalize(n + vec3(cBump, 0.0, cBump * 0.7));
       } else if (vParam.y > 0.5) {
-        // 沥青双车道（参考实拍 #14/#17/#65/#78：深灰沥青 + 白边线 + 白虚线 + 斑马线）
-        float grain = 0.88 + 0.20 * vnoise(vWorld.xz * 9.0) + 0.08 * vnoise(vWorld.xz * 26.0) * micro;
+        // 沥青双车道（参考实拍 #14/#17/#65/#78：深灰沥青 + 碎石矿粒肌理 + 白边线 + 白虚线 + 斑马线）
+        vec3 detA = texture(uDetailTex, vWorld.xz * 0.42).rgb;
+        float grain = (0.86 + 0.24 * detA.r) * (0.93 + 0.14 * detA.b * micro);
         base *= grain;
+        // 轮胎碾压微亮车辙（真实沥青路面光泽变化）
+        float wheelWear = exp(-pow((abs(vWall.y) - 0.24) * 9.0, 2.0)) * 0.12;
+        roughness = mix(roughness, 0.36, wheelWear);
         float absY = abs(vWall.y);
         float edgeLine = smoothstep(0.40, 0.42, absY) * (1.0 - smoothstep(0.45, 0.47, absY));
         float centerDash = (1.0 - smoothstep(0.012, 0.024, absY)) * step(0.45, fract(vWall.x * 0.12));
@@ -351,13 +434,17 @@ window.XSH.SHADERS = {
           assamAsp = mix(assamAsp, vec3(0.94, 0.84, 0.68), aFoam * 0.52);
           base = mix(base, assamAsp, aFlood);
         }
-        float wetGloss = clamp(0.18 + uRain * 0.78, 0.0, 1.0);
-        base *= 1.0 - uRain * 0.25;
-        vec3 skyRefl = mix(uFogCol * 0.85, vec3(0.95, 0.58, 0.30), smoothstep(0.0, 0.4, 1.0 - abs(uLight.y - 0.1)) * (1.0 - uNight));
+        float wetGloss = clamp(0.18 + uRain * 0.78 + uMist * 0.30, 0.0, 1.0);
+        base *= 1.0 - uRain * 0.25 - uMist * 0.07;
+        vec3 skyRefl = mix(uFogCol * 0.85, vec3(0.95, 0.58, 0.30), max(smoothstep(0.0, 0.4, 1.0 - abs(uLight.y - 0.1)) * (1.0 - uNight), uSuperSunset));
         skyRefl = mix(skyRefl, vec3(0.55, 0.44, 0.26), uNight * 0.75);
-        emissive += skyRefl * fresnel * wetGloss * (0.28 + 0.38 * uRain);
-        specBoost = 0.22 + uRain * 0.85;
-        roughness = mix(0.58, 0.10, uRain);
+        emissive += skyRefl * fresnel * wetGloss * (0.28 + 0.38 * uRain + 0.20 * uSuperSunset);
+        specBoost = 0.22 + uRain * 0.85 + uMist * 0.25;
+        roughness = mix(0.58, 0.10, max(uRain, uMist * 0.45));
+        envReflAmt = 0.14 + uRain * 0.68 + uMist * 0.26;
+        float aBumpX = (vnoise(vWorld.xz * 14.0 + vec2(0.06, 0.0)) - vnoise(vWorld.xz * 14.0 - vec2(0.06, 0.0))) * 0.11 * micro;
+        float aBumpZ = (vnoise(vWorld.xz * 14.0 + vec2(0.0, 0.06)) - vnoise(vWorld.xz * 14.0 - vec2(0.0, 0.06))) * 0.11 * micro;
+        n = normalize(n + vec3(aBumpX, 0.0, aBumpZ));
       } else {
         // 镜面微抛光石板广场地砖（参考 yuwwww 00:16 / 00:20 庭院质感）
         vec2 tUV = vWorld.xz * 0.65;
@@ -366,7 +453,8 @@ window.XSH.SHADERS = {
         float seam = (1.0 - smoothstep(0.0, 0.045, min(tf.x, 1.0 - tf.x))) +
                      (1.0 - smoothstep(0.0, 0.045, min(tf.y, 1.0 - tf.y)));
         float varC = 0.91 + 0.18 * hash21(tid);
-        float stoneG = 0.94 + 0.12 * vnoise(vWorld.xz * 8.0) * micro;
+        vec3 detS = texture(uDetailTex, vWorld.xz * 0.35).rgb;
+        float stoneG = (0.91 + 0.18 * detS.r) * (0.95 + 0.10 * detS.b * micro);
         base = base * varC * stoneG * (1.0 - clamp(seam, 0.0, 1.0) * 0.22);
         if (uAssam > 0.05 && uRain > 0.05) {
           float pFlow = fbm2(vWorld.xz * 0.12 + vec2(uTime * 0.45, -uTime * 0.55));
@@ -383,6 +471,10 @@ window.XSH.SHADERS = {
         emissive += reflTint * fresnel * polish * puddleN * (0.34 + 0.35 * uRain);
         specBoost = 0.42 + uRain * 0.65;
         roughness = mix(0.28, 0.08, uRain);
+        envReflAmt = 0.28 + uRain * 0.58;
+        float sBumpX = (vnoise(vWorld.xz * 8.0 + vec2(0.08, 0.0)) - vnoise(vWorld.xz * 8.0 - vec2(0.08, 0.0))) * 0.07 * micro;
+        float sBumpZ = (vnoise(vWorld.xz * 8.0 + vec2(0.0, 0.08)) - vnoise(vWorld.xz * 8.0 - vec2(0.0, 0.08))) * 0.07 * micro;
+        n = normalize(n + vec3(sBumpX, 0.0, sBumpZ));
       }
     } else if (style == 9) {
       // 3D 标准田径场（vParam.y: 0=红塑胶跑道带8道白线, 1=绿茵球场带割草条纹与白线）
@@ -419,44 +511,67 @@ window.XSH.SHADERS = {
       vec3 cAu = mix(vec3(0.32, 0.24, 0.11), vec3(0.64, 0.48, 0.20), tip);
       vec3 cWi = mix(vec3(0.24, 0.23, 0.16), vec3(0.40, 0.36, 0.24), tip);
       base = cSp * uSeasonW.x + cSu * uSeasonW.y + cAu * uSeasonW.z + cWi * uSeasonW.w;
-      roughness = 0.88;
+      roughness = 0.86;
+      sssAmt = 0.35;
     } else if (style == 11) {
-      // 3D 树木与灌木冠层四季色彩（春复苏嫩绿+零星洋紫荆花树 / 夏浓绿 / 秋红黄层次 / 冬冷绿疏枯）
+      // 3D 树木与灌木冠层（方案B：蓬松碎叶镂空轮廓 + 枝叶内腔层次AO + 蜡质叶片反光 + 逆光透光！）
       float hSeed = fract(vParam.y);
+      vec3 leafTex1 = texture(uDetailTex, vWorld.xz * 0.42 + vec2(vWorld.y * 0.31, hSeed * 1.7)).rgb;
+      vec3 leafTex2 = texture(uDetailTex, vWorld.xz * 1.15 - vec2(vWorld.y * 0.88, 0.0)).rgb;
+      float leafCluster = leafTex1.r * 0.56 + leafTex2.b * 0.44;
+      // 掠射边缘与冠层孔隙碎叶镂空裁剪：彻底打破低模多面体硬直棱角，呈现高斯泼溅般蓬松枝叶轮廓！
+      float rim = 1.0 - abs(dot(n, V));
+      float cutoutThr = mix(0.14, 0.56, smoothstep(0.28, 0.88, rim));
+      if (leafCluster < cutoutThr) discard;
+
       float lumF = dot(base, vec3(0.3, 0.6, 0.1));
-      vec3 cSp = base * vec3(1.14, 1.24, 0.96);
+      vec3 cSp = base * vec3(1.10, 1.20, 0.94);
       float isBlossom = smoothstep(0.80, 0.92, hSeed);
       cSp = mix(cSp, mix(vec3(0.84, 0.42, 0.56), vec3(0.96, 0.76, 0.84), clamp(lumF * 2.2, 0.0, 1.0)), isBlossom * 0.78);
-      vec3 cSu = base * vec3(0.96, 1.08, 0.94);
+      vec3 cSu = base * vec3(0.94, 1.04, 0.91);
       vec3 auTone = mix(vec3(0.76, 0.46, 0.14), vec3(0.82, 0.28, 0.14), smoothstep(0.42, 0.82, hSeed));
       auTone = mix(auTone, vec3(0.46, 0.42, 0.16), smoothstep(0.0, 0.35, hSeed));
       vec3 cAu = mix(base, auTone * (0.58 + 1.25 * lumF), 0.78);
       vec3 cWi = mix(vec3(lumF * 0.85) * vec3(0.95, 0.92, 0.82), base * vec3(0.76, 0.78, 0.68), 0.55);
       base = cSp * uSeasonW.x + cSu * uSeasonW.y + cAu * uSeasonW.z + cWi * uSeasonW.w;
+      // 枝叶深浅明暗簇团 + 树冠内部自遮蔽暗部 + 阳光叶梢微亮
+      float leafAO = smoothstep(0.16, 0.84, leafCluster);
+      base *= (0.68 + 0.48 * leafAO) * (0.90 + 0.20 * leafTex2.g);
+      // 球面柔化碎叶法线 + 亚热带常绿叶微蜡质高光 + 逆光次表面透光
+      vec3 leafPert = vec3(leafTex1.b - 0.5, leafTex2.r * 0.45, leafTex1.g - 0.5) * 0.55;
+      n = normalize(mix(n, normalize(vec3(n.x, max(n.y, 0.32), n.z) + leafPert), 0.58));
+      specBoost = 0.14 * leafAO;
+      roughness = 0.56;
+      sssAmt = 0.48;
     } else if (style == 13) {
-      // 南宁洋紫荆四季物候变化：
-      // 春：满树粉红/洋红/樱粉白繁花盛放；夏：花落叶茂转为翠绿浓荫（偶留极少残花）；
-      // 秋：秋叶泛黄带暖褐；冬：疏枝冷绿夹杂南宁冬末初绽紫红早蕾
-      float pNoise = vnoise(vWorld.xz * 4.6 + vec2(vWorld.y * 3.4, vParam.y * 19.0));
-      float pFine = vnoise(vWorld.xz * 13.0 - vec2(vWorld.y * 9.0, 0.0));
+      // 南宁洋紫荆四季物候变化（方案B：蓬松碎花瓣镂空轮廓 + 花团明暗层次 + 逆光粉透光！）
+      vec3 bTex1 = texture(uDetailTex, vWorld.xz * 0.48 + vec2(vWorld.y * 0.36, vParam.y * 2.3)).rgb;
+      vec3 bTex2 = texture(uDetailTex, vWorld.xz * 1.28 - vec2(vWorld.y * 0.92, 0.0)).rgb;
+      float pNoise = bTex1.r * 0.62 + bTex2.b * 0.38;
+      float pFine = bTex2.r;
+      if (vWall.y <= 0.5) {
+        float rimB = 1.0 - abs(dot(n, V));
+        float cutB = mix(0.12, 0.54, smoothstep(0.28, 0.88, rimB));
+        if (pNoise < cutB) discard;
+      }
       vec3 deepMag = vec3(0.76, 0.19, 0.47);
       vec3 orchidPink = vec3(0.93, 0.43, 0.69);
       vec3 blushWhite = vec3(0.99, 0.84, 0.91);
       vec3 petal = mix(deepMag, orchidPink, smoothstep(0.18, 0.65, pNoise));
       petal = mix(petal, blushWhite, smoothstep(0.56, 0.90, pNoise * 0.65 + pFine * 0.35) * (0.55 + 0.45 * max(n.y, 0.0)));
-      petal *= (0.92 + 0.16 * pFine);
+      petal *= (0.82 + 0.32 * pFine);
 
       // 春：满树繁花（92% 盛花 + 8% 嫩绿托叶）
       float spLeaf = smoothstep(0.78, 0.94, 1.0 - pNoise) * (0.40 + 0.60 * clamp(-n.y, 0.0, 1.0));
       vec3 cSp = mix(petal, vec3(0.24, 0.50, 0.18), spLeaf * 0.52);
 
       // 夏：花谢叶茂、浓绿羊蹄甲心形叶（仅树冠顶残留 ~10% 零星粉花）
-      vec3 suLeaf = mix(vec3(0.13, 0.34, 0.12), vec3(0.27, 0.52, 0.18), smoothstep(0.18, 0.82, pNoise)) * (0.90 + 0.18 * pFine);
+      vec3 suLeaf = mix(vec3(0.13, 0.34, 0.12), vec3(0.27, 0.52, 0.18), smoothstep(0.18, 0.82, pNoise)) * (0.86 + 0.24 * pFine);
       float suTrace = smoothstep(0.84, 0.95, pNoise * 0.7 + pFine * 0.3) * clamp(n.y + 0.3, 0.0, 1.0);
       vec3 cSu = mix(suLeaf, orchidPink, suTrace * 0.55);
 
       // 秋：秋叶转暖金黄与褐绿
-      vec3 cAu = mix(vec3(0.42, 0.38, 0.14), vec3(0.76, 0.52, 0.18), smoothstep(0.20, 0.82, pNoise)) * (0.90 + 0.18 * pFine);
+      vec3 cAu = mix(vec3(0.42, 0.38, 0.14), vec3(0.76, 0.52, 0.18), smoothstep(0.20, 0.82, pNoise)) * (0.86 + 0.24 * pFine);
 
       // 冬：疏淡灰绿冬枝 + ~26% 冬末早开紫红花蕾
       vec3 wiLeaf = mix(vec3(0.24, 0.28, 0.21), vec3(0.36, 0.38, 0.28), pNoise);
@@ -466,10 +581,14 @@ window.XSH.SHADERS = {
       base = cSp * uSeasonW.x + cSu * uSeasonW.y + cAu * uSeasonW.z + cWi * uSeasonW.w;
       if (vWall.y > 0.5) {
         base = mix(orchidPink, blushWhite, fract(vParam.y * 7.3));
+      } else {
+        base *= (0.76 + 0.38 * smoothstep(0.18, 0.82, pNoise));
+        n = normalize(mix(n, normalize(vec3(n.x, max(n.y, 0.35), n.z) + (bTex1 - 0.5) * 0.45), 0.52));
       }
       float bloomGlow = uSeasonW.x * 0.12 + uSeasonW.w * 0.04;
       emissive += base * (bloomGlow + bloomGlow * 0.6 * max(dot(n, uLight), 0.0)) * (1.0 - uNight * 0.55);
-      roughness = 0.76;
+      roughness = 0.68;
+      sssAmt = 0.56;
     } else if (style == 14) {
       // 高亮自发光晶体 / 学霸光环 / 3D 烟花礼花核 / 神秘彩蛋徽章
       float pulse = 0.85 + 0.15 * sin(uTime * 3.8 + vParam.y * 6.28);
@@ -520,15 +639,18 @@ window.XSH.SHADERS = {
       vec2 cid = floor(celluv);
       vec2 fw = fwidth(celluv) * 1.35;
 
-      // 真实干挂石材分缝质感（参考实拍 #08/#37/#55）
+      // 真实干挂石材分缝质感 + 512x512 无缝砂岩肌理（参考实拍 #08/#37/#55）
       vec2 stoneTile = fract(vWall * vec2(0.85, 1.15));
       float stoneSeam = (1.0 - smoothstep(0.0, 0.04, min(stoneTile.x, 1.0 - stoneTile.x))) * 0.06 +
                         (1.0 - smoothstep(0.0, 0.04, min(stoneTile.y, 1.0 - stoneTile.y))) * 0.06;
-      float wallGrain = (0.95 + 0.08 * vnoise(vWall * 1.6)) * (1.0 - stoneSeam);
+      vec3 detW = texture(uDetailTex, vWall * 0.22).rgb;
+      float wallGrain = (0.91 + 0.16 * detW.r) * (0.95 + 0.10 * detW.g) * (1.0 - stoneSeam);
       base *= wallGrain;
 
       float baseAO = smoothstep(0.0, 2.2, vWall.y);
-      base *= 0.78 + 0.22 * baseAO;
+      // 真实干挂石材微风化（檐下微暗水渍与自然色差，告别塑料洁净感）
+      float eaveWeather = 1.0 - smoothstep(0.84, 0.99, cf.y) * 0.08 * (0.5 + 0.5 * vnoise(vWall * 0.65));
+      base *= (0.78 + 0.22 * baseAO) * eaveWeather;
 
       float win = 0.0;
       float frame = 0.0;
@@ -625,9 +747,14 @@ window.XSH.SHADERS = {
 
       vec3 glassCol = mix(glassDay, glassDay * 0.36, uNight);
       base = mix(base, glassCol, win * 0.90);
-      emissive += warmCol * nightGlow * (style == 3 ? 1.1 : 0.88);
-      specBoost = win * (1.0 - uNight * 0.65) * 0.65;
-      roughness = mix(0.85, 0.18, win);
+      emissive += warmCol * nightGlow * (style == 3 ? 1.25 : 1.02);
+      specBoost = win * (1.0 - uNight * 0.55) * 0.85;
+      roughness = mix(0.82, 0.10, win);
+      envReflAmt = win * (1.0 - uNight * 0.55) * 0.78;
+      // 干挂石材立面微凹凸法线（窗框与石缝在斜阳下更具立体感）
+      float wMicro = 1.0 - smoothstep(10.0, 75.0, dist);
+      float wBump = (vnoise(vWall * 3.5 + vec2(0.08, 0.0)) - vnoise(vWall * 3.5 - vec2(0.08, 0.0))) * 0.08 * (1.0 - win) * wMicro;
+      n = normalize(n + vec3(-n.z * wBump, (stoneSeam - 0.02) * 0.18 * (1.0 - win) * wMicro, n.x * wBump));
 
       float band = 1.0 - smoothstep(0.0, 0.035, abs(cf.y - 0.03));
       base *= 1.0 - band * 0.15;
@@ -635,17 +762,55 @@ window.XSH.SHADERS = {
 
     float ndl = max(dot(n, uLight), 0.0);
     float wrap = max(0.0, (dot(n, uLight) + 0.26) / 1.26);
+    float shadowVis = sampleShadowPCF(vShadowPos, ndl);
+    // 晴日动态流云投影（云影缓缓飘过操场与山坡，极低开销极强现实感！）
+    float cloudShadMask = (1.0 - uNight) * (1.0 - uRain * 0.85) * (1.0 - uMist * 0.75) * smoothstep(0.04, 0.18, uLight.y);
+    if (cloudShadMask > 0.02) {
+      float cProj = fbm2(vWorld.xz * 0.0042 + vec2(uTime * 0.018, uTime * 0.007));
+      float cloudVis = 1.0 - smoothstep(0.52, 0.78, cProj) * 0.26 * cloudShadMask;
+      shadowVis *= cloudVis;
+    }
     float hemi = 0.5 + 0.5 * n.y;
     vec3 ambient = mix(uGndAmb, uSkyAmb, hemi);
+    // 阴影区柔和天光冷调补色（避免死黑，增强真实大气散射层次）
+    vec3 shadowTint = mix(vec3(0.86, 0.91, 1.04), vec3(1.0), shadowVis);
 
+    // PBR GGX 微表面高光 + Schlick 菲涅尔 + 近似天空 IBL 环境反射
     vec3 H = normalize(uLight + V);
-    float specPow = mix(12.0, 68.0, 1.0 - roughness);
-    float spec = pow(max(dot(n, H), 0.0), specPow) * specBoost * max(0.0, uLight.y * 2.0 + 0.15);
+    float ndv = max(dot(n, V), 0.001);
+    float ndh = max(dot(n, H), 0.0);
+    float vdh = max(dot(V, H), 0.0);
+    float a = max(0.06, roughness * roughness);
+    float a2 = a * a;
+    float denom = ndh * ndh * (a2 - 1.0) + 1.0;
+    float D = a2 / (3.14159 * denom * denom + 1e-4);
+    float F0 = mix(0.04, 0.08, clamp(envReflAmt, 0.0, 1.0));
+    float F_spec = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
+    float ggxSpec = D * F_spec * 0.22 * specBoost * max(0.0, uLight.y * 2.2 + 0.18) * shadowVis;
+    ggxSpec = min(ggxSpec, 2.8);
 
-    vec3 lit = base * (ambient + uSunCol * (0.76 * ndl + 0.15 * wrap)) + uSunCol * spec + emissive;
+    vec3 envRefl = vec3(0.0);
+    if (envReflAmt > 0.01) {
+      vec3 R = reflect(-V, n);
+      float fresView = F0 + (1.0 - F0) * pow(1.0 - ndv, 4.0);
+      float gloss = (1.0 - roughness);
+      envRefl = evalEnvReflection(R) * fresView * (0.35 + 0.65 * gloss * gloss) * envReflAmt * 1.45;
+    }
+
+    // 植被与洋紫荆逆光次表面透光（SSS 近似）
+    vec3 sssCol = vec3(0.0);
+    if (sssAmt > 0.01) {
+      float backLight = pow(clamp(dot(V, -uLight), 0.0, 1.0), 2.8) * max(0.0, uLight.y + 0.18);
+      sssCol = base * uSunCol * backLight * sssAmt * (0.45 + 0.55 * shadowVis) * (1.0 - uNight);
+    }
+
+    vec3 lit = base * (ambient * shadowTint + uSunCol * (0.78 * ndl + 0.15 * wrap) * shadowVis)
+             + uSunCol * ggxSpec + envRefl + sssCol + emissive;
     lit *= uExposure;
 
-    lit = lit / (lit + vec3(0.84)) * 1.74;
+    if (uPostFx < 0.5) {
+      lit = lit / (lit + vec3(0.84)) * 1.74;
+    }
     // 无人机高清航拍通透色彩微调（略提鲜明度与高空清晰层次，还原 8K 实拍航拍通透感！）
     if (uDrone > 0.5) {
       float dlum = dot(lit, vec3(0.299, 0.587, 0.114));
@@ -657,8 +822,19 @@ window.XSH.SHADERS = {
     float hFade = exp(-max(0.0, vWorld.y + 30.0) * 0.008);
     float fogAmt = clamp(f * (0.75 + 0.18 * hFade) * mix(1.0, 0.72, uDrone), 0.0, 0.93);
 
-    float sunView = pow(max(dot(-V, uLight), 0.0), 4.5) * (1.0 - uNight);
-    vec3 fogC = mix(uFogCol, uSunCol * 0.95 + vec3(0.18, 0.08, 0.02), sunView * 0.34);
+    // 清晨迷雾专属：贴地山谷层雾（低洼山谷与远景浓雾弥漫，近处清晰通透，阳光穿透呈柔金淡蓝！）
+    if (uMist > 0.01) {
+      float mistDist = 1.0 - exp(-dist * (0.0068 + 0.0042 * uMist));
+      float valleyH = exp(-max(0.0, vWorld.y - 4.0) * 0.028);
+      float mistSwirl = 0.84 + 0.16 * fbm2(vWorld.xz * 0.014 + vec2(uTime * 0.025, -uTime * 0.015));
+      float mistLayer = clamp(mistDist * (0.58 + 0.52 * valleyH) * mistSwirl * uMist, 0.0, 0.94);
+      fogAmt = max(fogAmt, mistLayer);
+    }
+
+    float sunView = pow(max(dot(-V, uLight), 0.0), 4.2) * (1.0 - uNight);
+    vec3 fogSunTint = mix(uSunCol * 0.95 + vec3(0.18, 0.08, 0.02), vec3(1.25, 0.46, 0.18), uSuperSunset);
+    fogSunTint = mix(fogSunTint, vec3(1.06, 0.96, 0.78), uMist * 0.65);
+    vec3 fogC = mix(uFogCol, fogSunTint, sunView * (0.36 + uSuperSunset * 0.34 + uMist * 0.24));
 
     outColor = vec4(mix(lit, fogC, fogAmt), 1.0);
   }`,
@@ -696,6 +872,7 @@ window.XSH.SHADERS = {
   uniform vec3 uFogCol;
   uniform float uFogNear, uFogFar;
   uniform float uNight;
+  uniform float uPostFx;
   uniform vec3 uCam;
   out vec4 outColor;
   void main() {
@@ -707,7 +884,9 @@ window.XSH.SHADERS = {
     vec3 lit = tex.rgb * (amb + uSunCol * (0.72 * ndl + 0.18));
     // 自发光电子屏或夜晚门牌洗墙补光
     lit += tex.rgb * (vEmissive * (0.85 + uNight * 0.9) + uNight * 0.28);
-    lit = lit / (lit + vec3(0.85)) * 1.72;
+    if (uPostFx < 0.5) {
+      lit = lit / (lit + vec3(0.85)) * 1.72;
+    }
     float dist = length(vWorld - uCam);
     float f = clamp((dist - uFogNear) / max(1.0, uFogFar - uFogNear), 0.0, 1.0);
     outColor = vec4(mix(lit, uFogCol, f * 0.8), 1.0);
@@ -737,6 +916,8 @@ window.XSH.SHADERS = {
   uniform float uNight;
   uniform float uLateNight; // 1.0 = 凌晨 00:00~05:30 全校熄灯，仅路灯与部分熬夜宿舍亮灯！
   uniform float uRain;
+  uniform float uMist;
+  uniform float uSuperSunset;
   uniform float uAssam;
   uniform float uDrone;
   uniform float uTime;
@@ -783,34 +964,44 @@ window.XSH.SHADERS = {
     vec3 sunN = normalize(uSunDir);
     float sunDot = max(dot(dir, sunN), 0.0);
     float dayMask = smoothstep(-0.10, 0.08, uSunDir.y);
-    float sunsetWarm = (1.0 - smoothstep(0.02, 0.42, abs(uSunDir.y - 0.04))) * dayMask * (1.0 - uRain * 0.7);
+    float sunsetWarm = max((1.0 - smoothstep(0.02, 0.42, abs(uSunDir.y - 0.04))) * dayMask * (1.0 - uRain * 0.7), uSuperSunset * (1.0 - uRain * 0.5));
 
-    // 浓烈日落暖霞与紫金地平线渐变
-    sky += vec3(1.0, 0.42, 0.14) * pow(sunDot, 3.2) * sunsetWarm * 0.62 * (1.0 - y * 0.5);
-    sky += vec3(0.85, 0.28, 0.42) * smoothstep(0.0, 0.35, y) * (1.0 - smoothstep(0.30, 0.75, y)) * sunsetWarm * 0.25;
-    sky += uSunCol * pow(sunDot, 22.0) * 0.52 * dayMask * (1.0 - uRain * 0.8);
-    float sunDisc = smoothstep(0.9982, 0.9994, sunDot) * dayMask * (1.0 - uRain * 0.9);
-    sky = mix(sky, vec3(1.0, 0.97, 0.88) * 1.5, sunDisc);
+    // 浓烈日落暖霞与紫金地平线渐变（超级晚霞模式下全面漫天炽红橙紫火烧云！）
+    sky += vec3(1.0, 0.42, 0.14) * pow(sunDot, 2.8) * sunsetWarm * (0.62 + uSuperSunset * 0.62) * (1.0 - y * 0.42);
+    sky += vec3(0.92, 0.24, 0.44) * smoothstep(0.0, 0.38, y) * (1.0 - smoothstep(0.32, 0.85, y)) * sunsetWarm * (0.28 + uSuperSunset * 0.46);
+    sky += uSunCol * pow(sunDot, 18.0) * (0.52 + uSuperSunset * 0.45) * dayMask * (1.0 - uRain * 0.8);
+    // 清晨迷雾地平线柔白金晨光散射
+    if (uMist > 0.01) {
+      float mistBand = exp(-y * 5.2);
+      vec3 mistGlow = mix(vec3(0.84, 0.89, 0.94), vec3(1.05, 0.92, 0.72), pow(sunDot, 2.2));
+      sky = mix(sky, mistGlow, clamp(mistBand * 0.88 * uMist, 0.0, 0.92));
+    }
+    float sunDisc = smoothstep(0.9982, 0.9994, sunDot) * dayMask * (1.0 - uRain * 0.9) * (1.0 - uMist * 0.55);
+    sky = mix(sky, vec3(1.0, 0.97, 0.88) * (1.5 + uSuperSunset * 0.6), sunDisc);
 
-    // 电影级多层火烧云（太阳侧橙金高亮，背阳面深紫灰）
-    if (dir.y > 0.018) {
+    // 电影级多层火烧云（超级晚霞时满天立体红橙金紫燃烧云海！）
+    if (dir.y > 0.015) {
       vec2 baseUV = dir.xz / (dir.y + 0.16) * vec2(1.45, 2.2) + vec2(uTime * 0.007, uTime * 0.0025);
       float warp = cloudFbm(baseUV * 0.65 + vec2(3.1, 1.7));
       float c1 = cloudFbm(baseUV + vec2(warp * 0.85, -warp * 0.45));
       float c2 = cloudFbm(baseUV * 1.9 - vec2(uTime * 0.005, 0.0));
-      float density = clamp(c1 * 0.72 + c2 * 0.35, 0.0, 1.0);
-      float cloudMask = smoothstep(0.42 - uRain * 0.14, 0.76, density) * smoothstep(0.018, 0.14, dir.y);
+      float density = clamp(c1 * 0.72 + c2 * 0.35 + uSuperSunset * 0.14, 0.0, 1.0);
+      float cloudMask = smoothstep(0.42 - uRain * 0.14 - uSuperSunset * 0.10, 0.74, density) * smoothstep(0.015, 0.12, dir.y);
 
-      // 日落火烧云双色层：底边亮金橙 + 顶层暗紫红
-      float litEdge = smoothstep(0.40, 0.72, c2) * (0.45 + 0.55 * pow(sunDot, 2.0));
+      // 日落火烧云双色层：底边炽热金橙红 + 顶层深紫品红
+      float litEdge = smoothstep(0.36, 0.72, c2) * (0.45 + 0.55 * pow(sunDot, 1.8));
       vec3 dayCloud = mix(vec3(0.86, 0.90, 0.96), vec3(1.0, 0.99, 0.97), litEdge);
       vec3 fireCloud = mix(vec3(0.32, 0.19, 0.36), vec3(1.0, 0.56, 0.18), clamp(litEdge * 1.35, 0.0, 1.0));
+      vec3 superFire = mix(vec3(0.46, 0.14, 0.38), vec3(1.32, 0.42, 0.14), clamp(litEdge * 1.45, 0.0, 1.0));
+      superFire = mix(superFire, vec3(1.45, 0.88, 0.38), pow(sunDot, 3.2) * litEdge);
+      fireCloud = mix(fireCloud, superFire, uSuperSunset);
       fireCloud = mix(fireCloud, vec3(1.0, 0.86, 0.45), pow(sunDot, 5.0) * litEdge);
       vec3 cloudCol = mix(dayCloud, fireCloud, sunsetWarm);
       cloudCol = mix(cloudCol, vec3(0.11, 0.14, 0.22), uNight);
       cloudCol = mix(cloudCol, mix(vec3(0.36, 0.40, 0.46), vec3(0.08, 0.10, 0.16), uNight), uRain * 0.75);
+      cloudCol = mix(cloudCol, vec3(0.88, 0.91, 0.95), uMist * 0.45);
 
-      sky = mix(sky, cloudCol, cloudMask * (0.76 - uNight * 0.36 + uRain * 0.18));
+      sky = mix(sky, cloudCol, cloudMask * clamp(0.76 - uNight * 0.36 + uRain * 0.18 + uSuperSunset * 0.16, 0.0, 0.95));
     }
 
     if (uNight > 0.05 && dir.y > 0.02) {
@@ -897,5 +1088,216 @@ window.XSH.SHADERS = {
   out vec4 outColor;
   void main() {
     outColor = vec4(vCol.rgb, vCol.a * uAlphaScale);
+  }`,
+
+  // 真·深度阴影贴图着色器（支持树冠/洋紫荆碎叶镂空投射真实斑驳树影！）
+  SM_VS: `#version 300 es
+  layout(location=0) in vec3 aPos;
+  layout(location=5) in vec2 aParam;
+  uniform mat4 uLightMVP;
+  out vec3 vWorld;
+  out vec2 vParam;
+  void main() {
+    vWorld = aPos;
+    vParam = aParam;
+    gl_Position = uLightMVP * vec4(aPos, 1.0);
+  }`,
+
+  SM_FS: `#version 300 es
+  precision highp float;
+  in vec3 vWorld;
+  in vec2 vParam;
+  uniform sampler2D uDetailTex;
+  out vec4 outColor;
+  void main() {
+    int st = int(floor(vParam.x + 0.5));
+    if (st == 11 || st == 13) {
+      vec3 lt1 = texture(uDetailTex, vWorld.xz * 0.42 + vec2(vWorld.y * 0.31, fract(vParam.y) * 1.7)).rgb;
+      vec3 lt2 = texture(uDetailTex, vWorld.xz * 1.15 - vec2(vWorld.y * 0.88, 0.0)).rgb;
+      if (lt1.r * 0.56 + lt2.b * 0.44 < 0.34) discard;
+    }
+    outColor = vec4(1.0);
+  }`,
+
+  // 电影级后处理着色器（HDR 高光提取 + 高斯模糊 Bloom + ACES 色调映射 + 电影调色 + 轻锐化）
+  POST_VS: `#version 300 es
+  layout(location=0) in vec2 aPos;
+  out vec2 vUv;
+  void main() {
+    vUv = aPos * 0.5 + 0.5;
+    gl_Position = vec4(aPos, 0.0, 1.0);
+  }`,
+
+  BRIGHT_FS: `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  uniform sampler2D uTex;
+  uniform float uThreshold;
+  out vec4 oCol;
+  void main() {
+    vec3 c = texture(uTex, vUv).rgb;
+    float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float soft = smoothstep(uThreshold - 0.14, uThreshold + 0.28, lum);
+    float sat = max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b);
+    oCol = vec4(c * soft * (1.0 + sat * 0.48), 1.0);
+  }`,
+
+  BLUR_FS: `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  uniform sampler2D uTex;
+  uniform vec2 uDir;
+  out vec4 oCol;
+  void main() {
+    vec3 sum = texture(uTex, vUv).rgb * 0.227027;
+    sum += texture(uTex, vUv + uDir * 1.384615).rgb * 0.316216;
+    sum += texture(uTex, vUv - uDir * 1.384615).rgb * 0.316216;
+    sum += texture(uTex, vUv + uDir * 3.230769).rgb * 0.070270;
+    sum += texture(uTex, vUv - uDir * 3.230769).rgb * 0.070270;
+    oCol = vec4(sum, 1.0);
+  }`,
+
+  // 半分辨率屏幕空间环境光遮蔽（SSAO：让墙角、柱脚、台阶阴角与窗框自然压暗，告别塑料感！）
+  SSAO_FS: `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  uniform sampler2D uDepthTex;
+  uniform vec2 uTexel;
+  uniform float uNear;
+  uniform float uFar;
+  out vec4 oCol;
+  float linDepth(float d) {
+    return (2.0 * uNear * uFar) / max(uFar + uNear - (d * 2.0 - 1.0) * (uFar - uNear), 1e-4);
+  }
+  float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+  void main() {
+    float dc = texture(uDepthTex, vUv).r;
+    if (dc >= 0.9998) { oCol = vec4(1.0); return; }
+    float zc = linDepth(dc);
+    if (zc > 140.0) { oCol = vec4(1.0); return; }
+    float ang = hash12(gl_FragCoord.xy) * 6.2831853;
+    float cs = cos(ang), sn = sin(ang);
+    mat2 rot = mat2(cs, -sn, sn, cs);
+    float radPx = clamp(24.0 / (zc * 0.18 + 1.0), 3.0, 18.0);
+    vec2 stepUv = uTexel * radPx;
+    float occ = 0.0;
+    vec2 offs[8] = vec2[8](
+      vec2( 0.85,  0.22), vec2(-0.78,  0.42), vec2( 0.26, -0.88), vec2(-0.35, -0.76),
+      vec2( 0.45,  0.52), vec2(-0.48, -0.24), vec2(-0.18,  0.55), vec2( 0.56, -0.32)
+    );
+    float range = clamp(zc * 0.065, 0.35, 3.2);
+    for (int i = 0; i < 8; i++) {
+      vec2 suv = clamp(vUv + rot * offs[i] * stepUv, vec2(0.002), vec2(0.998));
+      float zs = linDepth(texture(uDepthTex, suv).r);
+      float diff = zc - zs;
+      float w = smoothstep(range * 2.2, range * 0.25, abs(diff));
+      occ += smoothstep(0.045, range * 0.45, diff) * w;
+    }
+    float distFade = 1.0 - smoothstep(65.0, 135.0, zc);
+    float ao = 1.0 - clamp((occ / 8.0) * 1.15, 0.0, 0.62) * distFade;
+    oCol = vec4(ao, ao, ao, 1.0);
+  }`,
+
+  COMP_FS: `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  uniform sampler2D uScene;
+  uniform sampler2D uBloom;
+  uniform sampler2D uSsao;
+  uniform vec2 uTexel;
+  uniform float uBloomStrength;
+  uniform float uSsaoStrength;
+  uniform float uFxaa;
+  uniform float uNight;
+  uniform float uSunset;
+  uniform float uSuperSunset;
+  uniform float uMist;
+  uniform float uSharpen;
+  uniform vec2 uSunScreen;
+  uniform float uGodRayAmt;
+  uniform vec3 uGodRayCol;
+  out vec4 oCol;
+  vec3 aces(vec3 x) {
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+  }
+  float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+  vec3 sampleFXAA(vec2 uv) {
+    vec3 cM = texture(uScene, uv).rgb;
+    if (uFxaa < 0.5) return cM;
+    vec3 cNW = texture(uScene, uv + vec2(-uTexel.x, -uTexel.y)).rgb;
+    vec3 cNE = texture(uScene, uv + vec2( uTexel.x, -uTexel.y)).rgb;
+    vec3 cSW = texture(uScene, uv + vec2(-uTexel.x,  uTexel.y)).rgb;
+    vec3 cSE = texture(uScene, uv + vec2( uTexel.x,  uTexel.y)).rgb;
+    float lM = luma(cM), lNW = luma(cNW), lNE = luma(cNE), lSW = luma(cSW), lSE = luma(cSE);
+    float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
+    float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+    if (lMax - lMin < max(0.04, lMax * 0.11)) return cM;
+    vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), ((lNW + lSW) - (lNE + lSE)));
+    float dirRed = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
+    float rcpMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirRed);
+    dir = clamp(dir * rcpMin, vec2(-5.0), vec2(5.0)) * uTexel;
+    vec3 rA = 0.5 * (texture(uScene, uv + dir * (1.0 / 3.0 - 0.5)).rgb + texture(uScene, uv + dir * (2.0 / 3.0 - 0.5)).rgb);
+    vec3 rB = rA * 0.5 + 0.25 * (texture(uScene, uv + dir * -0.5).rgb + texture(uScene, uv + dir * 0.5).rgb);
+    float lB = luma(rB);
+    return (lB < lMin || lB > lMax) ? rA : rB;
+  }
+  void main() {
+    vec3 col = sampleFXAA(vUv);
+    // 半分辨率 SSAO 接触暗角（柔和平滑采样防噪点）
+    if (uSsaoStrength > 0.01) {
+      float ao = (
+        texture(uSsao, vUv).r * 0.40 +
+        texture(uSsao, vUv + vec2( uTexel.x * 1.5, 0.0)).r * 0.15 +
+        texture(uSsao, vUv + vec2(-uTexel.x * 1.5, 0.0)).r * 0.15 +
+        texture(uSsao, vUv + vec2(0.0,  uTexel.y * 1.5)).r * 0.15 +
+        texture(uSsao, vUv + vec2(0.0, -uTexel.y * 1.5)).r * 0.15
+      );
+      col *= mix(1.0, ao, uSsaoStrength);
+    }
+    // 轻微自适应锐化（还原高精建筑线条与砖缝清晰度）
+    if (uSharpen > 0.01) {
+      vec3 blur = (
+        texture(uScene, vUv + vec2(uTexel.x, 0.0)).rgb +
+        texture(uScene, vUv - vec2(uTexel.x, 0.0)).rgb +
+        texture(uScene, vUv + vec2(0.0, uTexel.y)).rgb +
+        texture(uScene, vUv - vec2(0.0, uTexel.y)).rgb
+      ) * 0.25;
+      col = max(vec3(0.0), col + (col - blur) * uSharpen);
+    }
+    vec3 blm = texture(uBloom, vUv).rgb;
+    col = col * (1.03 + uNight * 0.05) + blm * uBloomStrength;
+
+    // 屏幕空间体积光（清晨迷雾晨光束 & 超级晚霞丁达尔金光！）
+    if (uGodRayAmt > 0.01) {
+      vec2 delta = (vUv - uSunScreen) * (1.0 / 12.0) * 0.82;
+      vec2 suv = vUv;
+      float illum = 1.0;
+      vec3 rays = vec3(0.0);
+      for (int i = 0; i < 12; i++) {
+        suv -= delta;
+        vec3 s = texture(uBloom, clamp(suv, vec2(0.002), vec2(0.998))).rgb;
+        rays += s * illum;
+        illum *= 0.86;
+      }
+      col += rays * (uGodRayAmt * 0.085) * uGodRayCol;
+    }
+
+    // 电影感色彩分级（超级晚霞绯金 / 晨雾柔青金 / 雨夜蓝青暗部）
+    vec3 nightGrade = vec3(0.95, 0.99, 1.06);
+    vec3 sunsetGrade = mix(vec3(1.06, 1.00, 0.94), vec3(1.12, 0.96, 0.92), uSuperSunset);
+    vec3 mistGrade = vec3(0.98, 1.02, 1.05);
+    col *= mix(vec3(1.0), nightGrade, uNight * 0.65);
+    col *= mix(vec3(1.0), sunsetGrade, clamp(uSunset * 0.65 + uSuperSunset * 0.75, 0.0, 1.0));
+    col *= mix(vec3(1.0), mistGrade, uMist * 0.55);
+    col = aces(col * (1.12 + uSuperSunset * 0.06));
+    // 细腻胶片微暗角
+    vec2 p = vUv * 2.0 - 1.0;
+    float vig = 1.0 - dot(p * vec2(0.72, 0.88), p * vec2(0.72, 0.88)) * 0.16;
+    col *= clamp(vig, 0.80, 1.0);
+    oCol = vec4(col, 1.0);
   }`
 };

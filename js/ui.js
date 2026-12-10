@@ -80,7 +80,7 @@ window.XSH.createUI = function (world, terrain, meta, callbacks) {
   document.querySelectorAll('[data-time]').forEach(btn => {
     btn.addEventListener('click', e => {
       e.stopPropagation();
-      callbacks.setTime(parseFloat(btn.dataset.time), btn.dataset.rain);
+      callbacks.setTime(parseFloat(btn.dataset.time), btn.dataset.rain, btn.dataset.mood);
     });
   });
   const seasonBtns = Array.from(document.querySelectorAll('[data-season]'));

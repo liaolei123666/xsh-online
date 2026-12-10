@@ -93,7 +93,7 @@ window.XSH.createPlayer = function (world) {
 
   function zoomThirdPerson(deltaY) {
     if (state.viewMode === 'first') return;
-    state.targetThirdDist = Math.max(1.75, Math.min(8.5, state.targetThirdDist + deltaY * 0.0032));
+    state.targetThirdDist = Math.max(1.60, Math.min(10.5, state.targetThirdDist + deltaY * 0.0036));
   }
 
   function sitDown(x, y, z, faceYaw, sitMode) {
@@ -280,7 +280,7 @@ window.XSH.createPlayer = function (world) {
         const d = (desiredDist * i) / steps;
         const sx = state.x + backX * d;
         const sz = state.z + backZ * d;
-        if (world.inAnyBuilding(sx, sz, 0.38)) {
+        if (world.inAnyBuilding(sx, sz, 0.38, true)) {
           safeDist = Math.max(0.55, ((i - 1) / steps) * desiredDist);
           break;
         }
@@ -344,17 +344,17 @@ window.XSH.createPlayer = function (world) {
     const baseY = state.y + (riding ? 0.16 : (sitting ? -0.22 : 0.0));
     const rideZ = riding ? 0.30 : 0.0;
     const idleBreath = (!riding && !sitting && !state.moving) ? Math.sin(time * 2.4) * 0.012 : 0;
-    const bob = (!riding && !sitting && state.onGround && state.moving) ? Math.abs(Math.sin(state.walkPhase)) * 0.045 : idleBreath;
+    const walkBob = (!riding && !sitting && state.onGround && state.moving) ? Math.abs(Math.sin(state.walkPhase)) * 0.045 : 0;
     const whPitch = (riding && state.bikePitch > 0.005) ? state.bikePitch : 0;
     const cwp = Math.cos(whPitch), swp = Math.sin(whPitch);
 
-    function addLimb(px, py, pz, ox, oy, oz, sx, syH, sz, pitchAng, col, param) {
+    function addLimb(px, py, pz, ox, oy, oz, sx, syH, sz, pitchAng, col, param, noBreath) {
       const cp = Math.cos(pitchAng), sp = Math.sin(pitchAng);
       // 偏移中心相对于关节枢轴 (px, py, pz) 旋转
       const ry = oy * cp - oz * sp;
       const rz = oy * sp + oz * cp;
       const lx = (px + ox) * scale;
-      let ly = (py + ry) * scale + bob;
+      let ly = (py + ry) * scale + walkBob + (noBreath ? 0 : idleBreath);
       let lz = (pz + rz) * scale;
       // 共享车翘头同步旋转（严格对齐 appendBikeMesh 后轮枢轴：世界相对 y=0.28, lz=+0.55！）
       if (whPitch > 0.005) {
@@ -416,14 +416,14 @@ window.XSH.createPlayer = function (world) {
     } else {
       const legSwingL = sw + airLeg;
       const legSwingR = -sw - airLeg * 0.5;
-      addLimb(-0.105, 0.72, 0, 0, -0.32, 0, 0.13, 0.60, 0.14, legSwingL, legCol);
-      addLimb( 0.105, 0.72, 0, 0, -0.32, 0, 0.13, 0.60, 0.14, legSwingR, legCol);
+      addLimb(-0.105, 0.72, 0, 0, -0.32, 0, 0.13, 0.60, 0.14, legSwingL, legCol, null, true);
+      addLimb( 0.105, 0.72, 0, 0, -0.32, 0, 0.13, 0.60, 0.14, legSwingR, legCol, null, true);
       if (isFemale) {
-        addLimb(-0.105, 0.72, 0, 0, -0.56, 0, 0.125, 0.16, 0.135, legSwingL, [0.96, 0.97, 0.98]);
-        addLimb( 0.105, 0.72, 0, 0, -0.56, 0, 0.125, 0.16, 0.135, legSwingR, [0.96, 0.97, 0.98]);
+        addLimb(-0.105, 0.72, 0, 0, -0.56, 0, 0.125, 0.16, 0.135, legSwingL, [0.96, 0.97, 0.98], null, true);
+        addLimb( 0.105, 0.72, 0, 0, -0.56, 0, 0.125, 0.16, 0.135, legSwingR, [0.96, 0.97, 0.98], null, true);
       }
-      addLimb(-0.105, 0.72, 0, 0, -0.66, -0.04, 0.14, 0.11, 0.23, legSwingL, shoeCol);
-      addLimb( 0.105, 0.72, 0, 0, -0.66, -0.04, 0.14, 0.11, 0.23, legSwingR, shoeCol);
+      addLimb(-0.105, 0.72, 0, 0, -0.665, -0.04, 0.14, 0.11, 0.23, legSwingL, shoeCol, null, true);
+      addLimb( 0.105, 0.72, 0, 0, -0.665, -0.04, 0.14, 0.11, 0.23, legSwingR, shoeCol, null, true);
     }
 
     // 2. 躯干（衣服 + 精细领口/学院领结 + 背包肩带 + 女生百褶裙学院白金边；骑车/学习时微微前倾！）

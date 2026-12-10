@@ -64,6 +64,15 @@
       0, 0, 2 * far * near * nf, 0
     ]);
   }
+  function ortho(l, r, b, t, n, f) {
+    const lr = 1 / (l - r), bt = 1 / (b - t), nf = 1 / (n - f);
+    return new Float32Array([
+      -2 * lr, 0, 0, 0,
+      0, -2 * bt, 0, 0,
+      0, 0, 2 * nf, 0,
+      (l + r) * lr, (t + b) * bt, (f + n) * nf, 1
+    ]);
+  }
   function lookAt(eye, center, up) {
     let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
     let l = Math.hypot(zx, zy, zz) || 1; zx /= l; zy /= l; zz /= l;
@@ -119,15 +128,16 @@
   const prog = createProgram(SH.VS, SH.FS);
   const U = {};
   [
-    'uMVP', 'uCam', 'uTex', 'uUseTex', 'uLight', 'uSunCol', 'uSkyAmb', 'uGndAmb',
-    'uFogCol', 'uFogNear', 'uFogFar', 'uExposure', 'uNight', 'uLateNight', 'uRain', 'uAssam', 'uDrone', 'uTime', 'uSeasonW', 'uHalfSize', 'uFlat'
+    'uMVP', 'uLightVP', 'uCam', 'uTex', 'uDetailTex', 'uShadowMap', 'uShadowEnabled', 'uShadowStrength', 'uShadowTexel', 'uPostFx',
+    'uUseTex', 'uLight', 'uSunCol', 'uSkyAmb', 'uGndAmb',
+    'uFogCol', 'uFogNear', 'uFogFar', 'uExposure', 'uNight', 'uLateNight', 'uRain', 'uMist', 'uSuperSunset', 'uAssam', 'uDrone', 'uTime', 'uSeasonW', 'uHalfSize', 'uFlat'
   ].forEach(k => { U[k] = gl.getUniformLocation(prog, k); });
 
   const skyProg = createProgram(SH.SKY_VS, SH.SKY_FS);
   const SU = {};
   [
     'uCamFwd', 'uCamRight', 'uCamUp', 'uTanHalfFov', 'uAspect',
-    'uSunDir', 'uZenith', 'uHorizon', 'uSunCol', 'uNight', 'uRain', 'uTime'
+    'uSunDir', 'uZenith', 'uHorizon', 'uSunCol', 'uNight', 'uRain', 'uMist', 'uSuperSunset', 'uTime'
   ].forEach(k => { SU[k] = gl.getUniformLocation(skyProg, k); });
 
   const shadowProg = createProgram(SH.SHADOW_VS, SH.SHADOW_FS);
@@ -149,8 +159,152 @@
 
   const signProg = createProgram(SH.SIGN_VS, SH.SIGN_FS);
   const SGU = {};
-  ['uMVP', 'uSignTex', 'uLight', 'uSunCol', 'uSkyAmb', 'uGndAmb', 'uFogCol', 'uFogNear', 'uFogFar', 'uNight', 'uCam']
+  ['uMVP', 'uSignTex', 'uLight', 'uSunCol', 'uSkyAmb', 'uGndAmb', 'uFogCol', 'uFogNear', 'uFogFar', 'uNight', 'uPostFx', 'uCam']
     .forEach(k => { SGU[k] = gl.getUniformLocation(signProg, k); });
+
+  // 真·深度阴影贴图 + 电影级 HDR Bloom / ACES 后处理着色器
+  const smProg = createProgram(SH.SM_VS, SH.SM_FS);
+  const SMU = {
+    uLightMVP: gl.getUniformLocation(smProg, 'uLightMVP'),
+    uDetailTex: gl.getUniformLocation(smProg, 'uDetailTex')
+  };
+  const brightProg = createProgram(SH.POST_VS, SH.BRIGHT_FS);
+  const BRU = { uTex: gl.getUniformLocation(brightProg, 'uTex'), uThreshold: gl.getUniformLocation(brightProg, 'uThreshold') };
+  const blurProg = createProgram(SH.POST_VS, SH.BLUR_FS);
+  const BLU = { uTex: gl.getUniformLocation(blurProg, 'uTex'), uDir: gl.getUniformLocation(blurProg, 'uDir') };
+  const ssaoProg = createProgram(SH.POST_VS, SH.SSAO_FS);
+  const SSU = {
+    uDepthTex: gl.getUniformLocation(ssaoProg, 'uDepthTex'),
+    uTexel: gl.getUniformLocation(ssaoProg, 'uTexel'),
+    uNear: gl.getUniformLocation(ssaoProg, 'uNear'),
+    uFar: gl.getUniformLocation(ssaoProg, 'uFar')
+  };
+  const compProg = createProgram(SH.POST_VS, SH.COMP_FS);
+  const CPU = {
+    uScene: gl.getUniformLocation(compProg, 'uScene'),
+    uBloom: gl.getUniformLocation(compProg, 'uBloom'),
+    uSsao: gl.getUniformLocation(compProg, 'uSsao'),
+    uTexel: gl.getUniformLocation(compProg, 'uTexel'),
+    uBloomStrength: gl.getUniformLocation(compProg, 'uBloomStrength'),
+    uSsaoStrength: gl.getUniformLocation(compProg, 'uSsaoStrength'),
+    uFxaa: gl.getUniformLocation(compProg, 'uFxaa'),
+    uNight: gl.getUniformLocation(compProg, 'uNight'),
+    uSunset: gl.getUniformLocation(compProg, 'uSunset'),
+    uSuperSunset: gl.getUniformLocation(compProg, 'uSuperSunset'),
+    uMist: gl.getUniformLocation(compProg, 'uMist'),
+    uSharpen: gl.getUniformLocation(compProg, 'uSharpen'),
+    uSunScreen: gl.getUniformLocation(compProg, 'uSunScreen'),
+    uGodRayAmt: gl.getUniformLocation(compProg, 'uGodRayAmt'),
+    uGodRayCol: gl.getUniformLocation(compProg, 'uGodRayCol')
+  };
+
+  // 画质档位管理（cine: 电影级 / high: 高清 / std: 标准）
+  const QUALITY_KEY = 'xsh_quality_v1';
+  const isTouchNarrow = !!window.__isMobileBuild || (innerWidth < 820 && ('ontouchstart' in window));
+  let qualityLevel = 'cine';
+  try {
+    const savedQ = localStorage.getItem(QUALITY_KEY);
+    if (savedQ === 'cine' || savedQ === 'high' || savedQ === 'std') qualityLevel = savedQ;
+    else if (isTouchNarrow) qualityLevel = 'high';
+  } catch (_) {
+    if (isTouchNarrow) qualityLevel = 'high';
+  }
+
+  // 全屏后处理四边形缓冲
+  const postQuadBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, postQuadBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+
+  // HDR 浮点帧缓冲支持检测（自动回退 RGBA8，保证 100% 显卡兼容）
+  const extFloatBuf = gl.getExtension('EXT_color_buffer_float');
+  gl.getExtension('OES_texture_float_linear');
+  const useHalfFloat = !!extFloatBuf;
+  const fboIntFmt = useHalfFloat ? gl.RGBA16F : gl.RGBA8;
+  const fboType = useHalfFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+
+  // 实时软阴影 FBO（按画质动态 2048 / 1024）
+  let smSize = 0, smFbo = null, smDepthTex = null;
+  function ensureShadowFbo(size) {
+    if (smSize === size && smFbo) return;
+    if (smFbo) { gl.deleteFramebuffer(smFbo); gl.deleteTexture(smDepthTex); }
+    smSize = size;
+    smDepthTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, smDepthTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, size, size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    smFbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, smFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, smDepthTex, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.readBuffer(gl.NONE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  // 离屏 HDR 场景 FBO（带 DEPTH24_STENCIL8 深度纹理供 SSAO 采样）+ 半分辨率 Bloom & SSAO FBO
+  let fxW = 0, fxH = 0, fxReady = false;
+  let sceneFbo = null, sceneTex = null, sceneDepthTex = null;
+  let bloomFboA = null, bloomTexA = null, bloomFboB = null, bloomTexB = null;
+  let ssaoFbo = null, ssaoTex = null;
+  function makeColorTex(w, h, forceByte) {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, forceByte ? gl.RGBA8 : fboIntFmt, w, h, 0, gl.RGBA, forceByte ? gl.UNSIGNED_BYTE : fboType, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+  function ensurePostFbos(w, h) {
+    if (w < 4 || h < 4) return;
+    if (fxW === w && fxH === h && sceneFbo) return;
+    if (sceneFbo) {
+      gl.deleteFramebuffer(sceneFbo); gl.deleteTexture(sceneTex); gl.deleteTexture(sceneDepthTex);
+      gl.deleteFramebuffer(bloomFboA); gl.deleteTexture(bloomTexA);
+      gl.deleteFramebuffer(bloomFboB); gl.deleteTexture(bloomTexB);
+      gl.deleteFramebuffer(ssaoFbo); gl.deleteTexture(ssaoTex);
+    }
+    fxW = w; fxH = h;
+    sceneTex = makeColorTex(w, h, false);
+    sceneDepthTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, sceneDepthTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH24_STENCIL8, w, h, 0, gl.DEPTH_STENCIL, gl.UNSIGNED_INT_24_8, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    sceneFbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.TEXTURE_2D, sceneDepthTex, 0);
+    const st0 = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+
+    const bw = Math.max(2, w >> 1), bh = Math.max(2, h >> 1);
+    bloomTexA = makeColorTex(bw, bh, false);
+    bloomFboA = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFboA);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, bloomTexA, 0);
+    const st1 = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+
+    bloomTexB = makeColorTex(bw, bh, false);
+    bloomFboB = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFboB);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, bloomTexB, 0);
+    const st2 = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+
+    ssaoTex = makeColorTex(bw, bh, true);
+    ssaoFbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, ssaoFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ssaoTex, 0);
+    const st3 = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    fxReady = (st0 === gl.FRAMEBUFFER_COMPLETE && st1 === gl.FRAMEBUFFER_COMPLETE && st2 === gl.FRAMEBUFFER_COMPLETE && st3 === gl.FRAMEBUFFER_COMPLETE);
+  }
+  const IDENT_MAT4 = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
   S('progs-ok');
 
   /* ---------------- 真实 3D 地形 + 中文牌匾图集 + 世界几何 + 音效 ---------------- */
@@ -160,6 +314,7 @@
   const dorm416 = window.XSH.createDorm416EasterEgg(gl, scene, terrain, signage, world);
   const timeCapsule = window.XSH.createTimeCapsuleEasterEgg(gl, terrain, world);
   const classrooms = window.XSH.createClassrooms(gl, signage, world);
+  const dormRooms = window.XSH.createDormRooms(gl, scene, terrain, signage, world);
   const player = window.XSH.createPlayer(world);
   const signMesh = signage.uploadBuffer();
   const audio = window.XSH.createAudio();
@@ -189,6 +344,50 @@
   let mode = 'walk'; // 'walk' | 'bike' | 'bus' | 'drone'
   let inDorm416 = false;
   let preDorm416ViewMode = 'third';
+  let inDormRooms = false;
+  function enterDormRooms(portalObj) {
+    if (inDorm416) exitDorm416(true);
+    if (inTimeCapsule) exitTimeCapsule(true);
+    if (classrooms.activeRoomId) exitClassroom(true);
+    if (mode === 'bike') dismountBike();
+    if (mode === 'bus') exitBus(true);
+    if (mode === 'drone') { mode = 'walk'; droneOrbit = false; droneLerp = null; if (typeof syncDroneHudUI === 'function') syncDroneHudUI(); }
+    if (player.state.personalScooterOn) player.state.personalScooterOn = false;
+    if (player.state.sitting) player.standUp();
+    const b = dormRooms.enter(portalObj);
+    inDormRooms = true;
+    cam.x = dormRooms.spawn.x;
+    cam.z = dormRooms.spawn.z;
+    cam.y = dormRooms.spawn.y + player.eyeHeight();
+    cam.yaw = dormRooms.spawn.yaw;
+    cam.pitch = dormRooms.spawn.pitch;
+    cam.roll = 0;
+    vy = 0; onGround = true;
+    player.state.x = cam.x; player.state.y = dormRooms.spawn.y; player.state.z = cam.z;
+    player.state.yaw = cam.yaw; player.state.bodyYaw = cam.yaw; player.state.moveYaw = cam.yaw;
+    if (labelsEl) labelsEl.style.display = 'none';
+    audio.playMount(true);
+    const maxF = b.floors || 6;
+    ui.showToast('🏠 已进入 ' + b.buildingName + ' 学生宿舍（1F~' + maxF + 'F · 每层均可走入 416 同款四人间，南端走楼梯上下楼）', 3.4);
+  }
+  function exitDormRooms(silent) {
+    if (!inDormRooms) return;
+    if (player.state.sitting) player.standUp();
+    const prev = dormRooms.exit();
+    inDormRooms = false;
+    if (labelsEl) labelsEl.style.display = '';
+    if (!silent && prev) {
+      cam.x = prev.returnX;
+      cam.z = prev.returnZ;
+      cam.y = world.walkHeightAt(prev.returnX, prev.returnZ) + player.eyeHeight();
+      cam.yaw = prev.returnYaw;
+      cam.pitch = 0.0;
+      cam.roll = 0;
+      vy = 0; onGround = true;
+      audio.playMount(false);
+      ui.showToast('已走出 ' + prev.buildingName + ' 返回室外校园', 2.0);
+    }
+  }
   const labelsEl = document.getElementById('labels');
   function enterDorm416() {
     if (mode === 'bike') dismountBike();
@@ -331,6 +530,8 @@
   let autoTime = false;
   let raining = false;
   let rainLevel = 0;
+  let mistMode = false, mistLevel = 0;
+  let superSunsetMode = false, superSunsetLevel = 0;
   // 四季状态：0=春(复苏) 1=夏(草地旺盛，默认) 2=秋(凋零) 3=冬(少许疏草)
   const SEASON_META = [
     { name: '春', toast: '🌸 春季 · 草木复苏，嫩芽萌发与洋紫荆绽放' },
@@ -347,12 +548,20 @@
   const keys = Object.create(null);
 
   const ui = window.XSH.createUI(world, terrain, scene.meta, {
-    setTime(h, rainFlag) {
+    setTime(h, rainFlag, mood) {
       timeOfDay = h; autoTime = false;
       if (rainFlag === '1') raining = true;
       else if (rainFlag === '0') raining = false;
-      const lbl = Math.floor(h) + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0') + (raining ? ' 雨天' : '');
-      ui.showToast('已切换至 ' + lbl, 1.8);
+      mistMode = (mood === 'mist');
+      superSunsetMode = (mood === 'supersunset');
+      if (mistMode) {
+        ui.showToast('🌫️ 切换至【清晨迷雾】06:24 · 山谷晨雾缭绕与柔金晨光束', 2.4);
+      } else if (superSunsetMode) {
+        ui.showToast('🔥 切换至【超级晚霞】17:53 · 漫天炽红紫金火烧云与丁达尔夕阳', 2.4);
+      } else {
+        const lbl = Math.floor(h) + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0') + (raining ? ' 雨天' : '');
+        ui.showToast('已切换至 ' + lbl, 1.8);
+      }
     },
     setSeason(idx) { setSeason(idx, false); },
     toggleRain() {
@@ -493,6 +702,51 @@
   const heightTex = terrain.uploadHeightTexture(gl);
 
   let buildingCount = 0, grassCount = 0, aoCount = 0, lightCount = 0;
+  // 角色/电驴实时脚底接触阴影缓冲（彻底消除背阴面/斑马线上角色浮空感！）
+  const playerShadowBuf = gl.createBuffer();
+  const playerShadowData = new Float32Array(12 * 9 * 7); // 12段 × (中心1三角+外环2三角=9顶点) × 7浮点
+  function buildPlayerContactShadow(px, py, pz, yaw, isRiding) {
+    const gy = world.walkHeightAt(px, pz, py);
+    const airH = Math.max(0, py - gy);
+    const fade = clamp(1.0 - airH * 0.38, 0.12, 1.0);
+    const rx = (isRiding ? 0.56 : 0.44) * (1.0 + airH * 0.18);
+    const rz = (isRiding ? 1.08 : 0.44) * (1.0 + airH * 0.18);
+    const rxIn = rx * 0.52, rzIn = rz * 0.52;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const a0 = (isRiding ? 0.58 : 0.54) * fade;
+    const a1 = a0 * 0.42;
+    const sr = 0.03, sg = 0.05, sb = 0.09;
+    const yC = gy + 0.036;
+    let k = 0;
+    const segs = 12;
+    const put = (x, y, z, a) => {
+      playerShadowData[k++] = x; playerShadowData[k++] = y; playerShadowData[k++] = z;
+      playerShadowData[k++] = sr; playerShadowData[k++] = sg; playerShadowData[k++] = sb; playerShadowData[k++] = a;
+    };
+    const pt = (lx, lz) => {
+      const wx = px + lx * cy - lz * sy;
+      const wz = pz + lx * sy + lz * cy;
+      return [wx, world.walkHeightAt(wx, wz, py) + 0.036, wz];
+    };
+    for (let i = 0; i < segs; i++) {
+      const t0 = (i / segs) * Math.PI * 2;
+      const t1 = ((i + 1) / segs) * Math.PI * 2;
+      const c0 = Math.cos(t0), s0 = Math.sin(t0);
+      const c1 = Math.cos(t1), s1 = Math.sin(t1);
+      const p0i = pt(c0 * rxIn, s0 * rzIn);
+      const p1i = pt(c1 * rxIn, s1 * rzIn);
+      const p0o = pt(c0 * rx, s0 * rz);
+      const p1o = pt(c1 * rx, s1 * rz);
+      // 内圈扇形
+      put(px, yC, pz, a0); put(p0i[0], p0i[1], p0i[2], a1); put(p1i[0], p1i[1], p1i[2], a1);
+      // 外圈柔和渐变环
+      put(p0i[0], p0i[1], p0i[2], a1); put(p0o[0], p0o[1], p0o[2], 0.0); put(p1o[0], p1o[1], p1o[2], 0.0);
+      put(p0i[0], p0i[1], p0i[2], a1); put(p1o[0], p1o[1], p1o[2], 0.0); put(p1i[0], p1i[1], p1i[2], a1);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, playerShadowBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, playerShadowData, gl.DYNAMIC_DRAW);
+    return segs * 9;
+  }
 
   function uploadStaticBuffers(releaseCpuArrays) {
     gl.deleteBuffer(buildingBuf);
@@ -540,6 +794,58 @@
   uploadStaticBuffers();
 
   /* ---------------- 卫星纹理与山林撒树 ---------------- */
+  // 方案B：256×256 无缝循环 PBR 微细节法线/肌理贴图（R=矿物/叶簇中高频颗粒, G=自然风化斑驳, B=细锐微孔与碎叶噪点）
+  function createSeamlessDetailTex(size) {
+    const hash2 = (ix, iy, seed) => {
+      let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);
+      n = (n ^ (n >>> 13)) * 1274126177;
+      return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+    };
+    const tileNoise = (u, v, period, seed) => {
+      const fx = u * period, fy = v * period;
+      const x0 = Math.floor(fx), y0 = Math.floor(fy);
+      const tx = fx - x0, ty = fy - y0;
+      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      const ix0 = ((x0 % period) + period) % period;
+      const iy0 = ((y0 % period) + period) % period;
+      const ix1 = (ix0 + 1) % period;
+      const iy1 = (iy0 + 1) % period;
+      const a = hash2(ix0, iy0, seed), b = hash2(ix1, iy0, seed);
+      const c = hash2(ix0, iy1, seed), d = hash2(ix1, iy1, seed);
+      return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy;
+    };
+    const data = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      const v = y / size;
+      for (let x = 0; x < size; x++) {
+        const u = x / size;
+        // R: 叶簇/石材中频团块 + 细颗粒（兼顾树冠镂空斑驳与石面质感）
+        const r = tileNoise(u, v, 8, 11) * 0.45 + tileNoise(u, v, 16, 23) * 0.35 + tileNoise(u, v, 32, 37) * 0.20;
+        // G: 低中频自然风化/潮湿斑驳（墙面、路面、草坪色调起伏）
+        const g = tileNoise(u, v, 4, 53) * 0.55 + tileNoise(u, v, 12, 71) * 0.30 + tileNoise(u, v, 24, 89) * 0.15;
+        // B: 高频细锐微肌理（碎叶孔隙、柏油石子、细砂壁面）
+        const b = tileNoise(u, v, 24, 101) * 0.40 + tileNoise(u, v, 48, 131) * 0.38 + tileNoise(u, v, 96, 157) * 0.22;
+        const idx = (y * size + x) * 4;
+        data[idx] = Math.max(0, Math.min(255, Math.round(r * 255)));
+        data[idx + 1] = Math.max(0, Math.min(255, Math.round(g * 255)));
+        data[idx + 2] = Math.max(0, Math.min(255, Math.round(b * 255)));
+        data[idx + 3] = 255;
+      }
+    }
+    const dt = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, dt);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.activeTexture(gl.TEXTURE0);
+    return dt;
+  }
+  const detailTex = createSeamlessDetailTex(256);
+
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([88, 108, 78, 255]));
@@ -711,6 +1017,7 @@
         const list = lists[li];
         for (let bi = 0; bi < list.length; bi++) {
           const b = list[bi];
+          if (b.noBlock) continue;
           if (x < b.minx - R - 0.5 || x > b.maxx + R + 0.5 || z < b.minz - R - 0.5 || z > b.maxz + R + 0.5) continue;
           const inside = world.inPoly(x, z, b.ring);
           let bd2 = 1e12, bx = x, bz = z;
@@ -742,7 +1049,7 @@
       if (!moved) break;
     }
     x = clamp(x, -hw + 8, hw - 8);
-    z = clamp(z, -hh + 8, hh - 8);
+    z = clamp(z, -hh + 2, hh - 8);
     return [x, z];
   }
 
@@ -1059,7 +1366,7 @@
       droneLerp = null;
       droneActivePreset = -1;
       droneVel.x = droneVel.y = droneVel.z = 0;
-      const [nx, nz] = resolve(clamp(cam.x, -900, 900), clamp(cam.z, -500, 500), 0.7);
+      const [nx, nz] = resolve(clamp(cam.x, -900, 900), clamp(cam.z, -hh + 2, 520), 0.7);
       const gy = world.walkHeightAt(nx, nz);
       cam.x = nx; cam.z = nz; cam.y = gy + player.eyeHeight();
       cam.pitch = clamp(cam.pitch, -0.35, 0.35);
@@ -1104,8 +1411,9 @@
     }
   }
 
-  /* ---------------- 昼夜 + 雨天大气曲线 ---------------- */
-  function computeSkyAndLight(hour, rainF) {
+  /* ---------------- 昼夜 + 雨天 + 晨雾 + 超级晚霞大气曲线 ---------------- */
+  function computeSkyAndLight(hour, rainF, mistF, superSunF) {
+    const mf = mistF || 0, sf = superSunF || 0;
     const phase = ((hour - 6.0) / 12.5) * Math.PI;
     const elev = Math.sin(phase) * 1.18;
     const azim = (hour - 12.0) * (Math.PI / 12.0) * 1.05;
@@ -1116,7 +1424,7 @@
     const sy = sunDir[1];
     const dayF = clamp((sy + 0.06) / 0.36, 0, 1);
     const nightF = 1.0 - clamp((sy + 0.14) / 0.26, 0, 1);
-    const sunsetF = clamp(1.0 - Math.abs(sy - 0.08) / 0.24, 0, 1) * (1.0 - nightF * 0.85);
+    const sunsetF = Math.max(clamp(1.0 - Math.abs(sy - 0.08) / 0.24, 0, 1) * (1.0 - nightF * 0.85), sf);
 
     let zenith = lerp3([0.04, 0.07, 0.15], [0.22, 0.52, 0.90], dayF);
     zenith = lerp3(zenith, [0.20, 0.26, 0.52], sunsetF * 0.65);
@@ -1132,6 +1440,23 @@
 
     let gndAmb = lerp3([0.09, 0.10, 0.15], [0.34, 0.36, 0.33], dayF);
     gndAmb = lerp3(gndAmb, [0.38, 0.28, 0.24], sunsetF * 0.5);
+
+    // 超级晚霞：紫金天穹 + 炽红橙地平线 + 浓烈琥珀夕阳洗墙！
+    if (sf > 0.01) {
+      zenith = lerp3(zenith, [0.24, 0.13, 0.42], sf * 0.82);
+      horizon = lerp3(horizon, [1.12, 0.42, 0.22], sf * 0.88);
+      sunCol = lerp3(sunCol, [1.34, 0.54, 0.22], sf * 0.85);
+      skyAmb = lerp3(skyAmb, [0.68, 0.36, 0.46], sf * 0.72);
+      gndAmb = lerp3(gndAmb, [0.46, 0.26, 0.22], sf * 0.68);
+    }
+    // 清晨迷雾：柔蓝白山谷雾色 + 淡淡暖金穿透晨光
+    if (mf > 0.01) {
+      zenith = lerp3(zenith, [0.56, 0.69, 0.82], mf * 0.68);
+      horizon = lerp3(horizon, [0.86, 0.90, 0.94], mf * 0.88);
+      sunCol = lerp3(sunCol, [1.08, 0.92, 0.72], mf * 0.70);
+      skyAmb = lerp3(skyAmb, [0.68, 0.73, 0.79], mf * 0.65);
+      gndAmb = lerp3(gndAmb, [0.44, 0.47, 0.49], mf * 0.55);
+    }
 
     // 雨天阴沉湿润氛围（白天下雨偏青灰，雨夜更有蓝调与金色灯光对比）
     if (rainF > 0.01) {
@@ -1313,6 +1638,42 @@
         }
         return;
       }
+      if (inDormRooms) {
+        if (player.state.sitting) {
+          player.standUp();
+          audio.playMount(false);
+          ui.showToast('🚶 已起身离开书桌', 1.5);
+          return;
+        }
+        const hit = dormRooms.interact(cam.x, cam.y - player.eyeHeight(), cam.z);
+        if (hit) {
+          if (hit.type === 'exit') {
+            exitDormRooms(false);
+          } else if (hit.type === 'floor') {
+            if (dormRooms.setFloor) dormRooms.setFloor(hit.targetFloor);
+            cam.x = 0.0; cam.z = -0.6;
+            cam.y = hit.targetY + player.eyeHeight();
+            vy = 0; onGround = true;
+            audio.playMount(true);
+            ui.showToast(hit.msg, 2.8);
+          } else if (hit.type === 'door' && hit.door) {
+            const msg = hit.msg;
+            dormRooms.toggleDoor(hit.door);
+            audio.playMount(hit.door.open);
+            ui.showToast(msg, 2.0);
+          } else if (hit.type === 'sit' && hit.seat) {
+            player.sitDown(hit.seat.x, hit.seat.y, hit.seat.z, hit.seat.yaw, hit.sitMode);
+            cam.x = hit.seat.x; cam.z = hit.seat.z; cam.y = hit.seat.y + player.eyeHeight();
+            audio.playMount(true);
+            ui.showToast(hit.msg, 2.8);
+          } else if (hit.msg) {
+            ui.showToast(hit.msg, 2.4);
+          }
+        } else {
+          ui.showToast('可自由走入每层左右两间四人间，靠近书桌按 E 坐下，南端走楼梯直上 6F', 2.4);
+        }
+        return;
+      }
       const activeRoom = classrooms.getActiveRoom();
       if (activeRoom) {
         if (player.state.sitting) {
@@ -1325,6 +1686,11 @@
         if (hit) {
           if (hit.type === 'exit') {
             exitClassroom(false);
+          } else if (hit.type === 'door' && hit.door) {
+            const msg = hit.msg;
+            dormRooms.toggleDoor(hit.door);
+            audio.playMount(hit.door.open);
+            ui.showToast(msg, 2.0);
           } else if (hit.type === 'sit' && hit.seat) {
             player.sitDown(hit.seat.x, hit.seat.y, hit.seat.z, hit.seat.yaw, hit.sitMode);
             cam.x = hit.seat.x;
@@ -1346,15 +1712,23 @@
       if (mode === 'bike') dismountBike();
       else if (mode === 'bus') exitBus(false);
       else if (mode === 'walk') {
+        if (player.state.sitting) {
+          player.standUp();
+          audio.playMount(false);
+          ui.showToast('🚶 已起身离开看台座位', 1.5);
+          return;
+        }
         // 1. 剧本模式专属剧情触发器
         if (modeManager.handleStoryInteractE(cam.x, cam.z)) return;
         // 2. 核心玩法：早八签到 / 呼吸光柱打卡 / 光明顶晨间早读
         if (gameplay.tryInteractE(cam.x, cam.z)) return;
         // 3. 独立校园彩蛋系统（与主线/学分完全隔离）
         if (easterEggs.tryInteractE(cam.x, cam.z)) return;
-        // 4. 3 间实拍教室 + 1~4号食堂大厅入口
+        // 4. 3 间实拍教室 + 1~4号食堂大厅入口 + 全校标准 6 层学生宿舍楼入口（与 416 隐藏彩蛋完全独立）
         const portal = classrooms.findNearOutdoorPortal(cam.x, cam.z);
         if (portal) { enterClassroom(portal.roomId, portal); return; }
+        const dormPortal = dormRooms.findNearOutdoorPortal(cam.x, cam.z);
+        if (dormPortal) { enterDormRooms(dormPortal); return; }
         // 5. 原有校园彩蛋暗门（纯隐藏彩蛋，无任何界面提示）、橘猫、摆渡车、共享电单车
         if (dorm416.isNearOutdoorEntry(cam.x, cam.z) && keys['Space']) {
           enterDorm416();
@@ -1371,6 +1745,17 @@
         if (kickedBall) {
           audio.playLand();
           ui.showToast('⚽ 嘭！大力抽射！瞄准球门网踢进去！', 1.5);
+          return;
+        }
+        const seat = world.findNearestOutdoorSeat && world.findNearestOutdoorSeat(cam.x, cam.y - player.eyeHeight(), cam.z, 2.4);
+        if (seat) {
+          if (player.state.personalScooterOn) player.state.personalScooterOn = false;
+          player.sitDown(seat.x, seat.y, seat.z, seat.yaw, 'watch');
+          cam.x = seat.x;
+          cam.z = seat.z;
+          cam.y = seat.y + player.eyeHeight();
+          audio.playMount(true);
+          ui.showToast('🏟️ 已落座 ' + seat.label + '（拖动鼠标 360° 观赛 · 按 E / WASD 起身）', 2.8);
           return;
         }
         const nb = findNearestBus(8.0);
@@ -1440,14 +1825,76 @@
 
   let renderScale = 1.0;
   function resize() {
-    // 针对 2K/高分屏笔记本优化：默认上限 1.15x DPR + 动态分辨率护航 60fps，画质依然锐利且帧率翻倍！
-    const baseDpr = Math.min(devicePixelRatio || 1, 1.15);
-    const dpr = Math.max(0.75, baseDpr * renderScale);
+    // PC 端上限 1.15x DPR；手机端自动上限 1.0x DPR + 动态缩放护航 60fps，省电防发烫！
+    const maxDpr = isTouchNarrow ? 1.0 : 1.15;
+    const baseDpr = Math.min(devicePixelRatio || 1, maxDpr);
+    const dpr = Math.max(isTouchNarrow ? 0.68 : 0.75, baseDpr * renderScale);
     canvas.width = Math.floor(innerWidth * dpr);
     canvas.height = Math.floor(innerHeight * dpr);
   }
+  window.__mobileKey = (code, down) => {
+    audio.unlock();
+    keys[code] = !!down;
+    if (down && code === 'Space') {
+      if (mode === 'walk' && onGround && !inDorm416 && !inDormRooms && !inTimeCapsule && !classrooms.activeRoomId) {
+        vy = 7.4; onGround = false; audio.playJump();
+      }
+    }
+    if (down && (code === 'ShiftLeft' || code === 'ShiftRight') && !inDorm416 && !inDormRooms && !inTimeCapsule && !classrooms.activeRoomId && mode === 'walk' && timeCapsule.isNearOutdoorCapsule(cam.x, cam.z)) {
+      enterTimeCapsule();
+    }
+  };
+  window.__mobileTapKey = code => {
+    audio.unlock();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+    setTimeout(() => window.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true })), 60);
+  };
+  window.__mobileLook = (dx, dy) => {
+    if (isOverlayBlocking()) return;
+    audio.unlock();
+    const isVeh3rd = (mode === 'bike' || mode === 'bus') && player.state.viewMode !== 'first';
+    if (isVeh3rd) player.state.rideYawOffset += dx * 0.0062;
+    else cam.yaw += dx * 0.0056;
+    cam.pitch = clamp(cam.pitch - dy * 0.0052, -1.45, 1.45);
+  };
+  window.__mobileZoom = deltaY => {
+    if (isOverlayBlocking()) return;
+    if (mode === 'drone') {
+      droneTargetFov = clamp(droneTargetFov + Math.sign(deltaY) * 3.0, 42, 84);
+    } else if (mode === 'walk' || mode === 'bike' || mode === 'bus') {
+      player.zoomThirdPerson(deltaY);
+    }
+  };
   resize();
   addEventListener('resize', resize);
+
+  // 画质档位切换按钮绑定（电影级 / 高清 / 标准）
+  const qualityBtn = document.getElementById('btn-quality-badge');
+  const QUALITY_META = {
+    cine: { label: '画质：电影级', toast: '✨ 已切换至【电影级】画质：2K 实时软阴影 + HDR Bloom + ACES 调色 + PBR 质感' },
+    high: { label: '画质：高清', toast: '⚡ 已切换至【高清】画质：1K 实时软阴影 + 轻 Bloom + ACES 调色 + PBR 质感' },
+    std:  { label: '画质：标准', toast: '🔋 已切换至【标准】画质：经典流畅模式（低显存/高续航）' }
+  };
+  function syncQualityBtn() {
+    if (!qualityBtn) return;
+    const m = QUALITY_META[qualityLevel] || QUALITY_META.cine;
+    qualityBtn.innerHTML = '<span>🎞️</span><span>' + m.label + '</span>';
+  }
+  syncQualityBtn();
+  if (qualityBtn) {
+    qualityBtn.addEventListener('click', () => {
+      qualityLevel = qualityLevel === 'cine' ? 'high' : (qualityLevel === 'high' ? 'std' : 'cine');
+      try { localStorage.setItem(QUALITY_KEY, qualityLevel); } catch (_) {}
+      syncQualityBtn();
+      ui.showToast(QUALITY_META[qualityLevel].toast, 2.8);
+    });
+  }
+  window.__setQuality = q => {
+    if (q === 'cine' || q === 'high' || q === 'std') {
+      qualityLevel = q;
+      syncQualityBtn();
+    }
+  };
 
   /* ---------------- 调试钩子 ---------------- */
   window.__setCam = (x, y, z, yaw, pitch) => {
@@ -1511,6 +1958,13 @@
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, STRIDE * 4, 0);
   }
+  function bindShadowMapLayout() {
+    for (let loc = 1; loc <= 4; loc++) gl.disableVertexAttribArray(loc);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, STRIDE * 4, 0);
+    gl.enableVertexAttribArray(5);
+    gl.vertexAttribPointer(5, 2, gl.FLOAT, false, STRIDE * 4, 13 * 4);
+  }
   function bindSignLayout() {
     for (let loc = 4; loc <= 5; loc++) gl.disableVertexAttribArray(loc);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 9 * 4, 0);
@@ -1544,6 +1998,8 @@
     if (autoTime) timeOfDay = (timeOfDay + dt * 0.25) % 24;
 
     rainLevel = lerp(rainLevel, raining ? 1.0 : 0.0, Math.min(1, dt * 2.6));
+    mistLevel = lerp(mistLevel, mistMode ? 1.0 : 0.0, Math.min(1, dt * 2.4));
+    superSunsetLevel = lerp(superSunsetLevel, superSunsetMode ? 1.0 : 0.0, Math.min(1, dt * 2.4));
     audio.updateRain(rainLevel);
     // 平滑插值四季权重（0.5 秒丝滑过渡春/夏/秋/冬）
     const sLerp = Math.min(1, dt * 3.8);
@@ -1656,6 +2112,53 @@
         cam.roll = lerp(cam.roll, 0, Math.min(1, dt * 8));
         audio.updateMotor(0, false, false);
         audio.updateSteps(moving, turbo, onGround, dt);
+      } else if (inDormRooms) {
+        dormRooms.updateDoors(dt);
+        // 标准 6 层学生宿舍楼步行（支持 1F~6F 真实走楼梯上下楼 + 416 同款四人间书桌坐下自习！）
+        let mx = 0, mz = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) { mx += fwdX; mz += fwdZ; }
+        if (keys['KeyS'] || keys['ArrowDown']) { mx -= fwdX; mz -= fwdZ; }
+        if (keys['KeyD'] || keys['ArrowRight']) { mx += rgtX; mz += rgtZ; }
+        if (keys['KeyA'] || keys['ArrowLeft']) { mx -= rgtX; mz -= rgtZ; }
+        const ml = Math.hypot(mx, mz);
+        if (player.state.sitting && (ml > 0 || keys['Space'])) {
+          player.standUp();
+        }
+        if (player.state.sitting) {
+          walkBob = 0;
+          cam.x = player.state.sitAnchorX;
+          cam.z = player.state.sitAnchorZ;
+          cam.y = player.state.sitAnchorY + player.eyeHeight();
+          vy = 0; onGround = true;
+          audio.updateMotor(0, false, false);
+          audio.updateSteps(false, false, true, dt);
+        } else {
+          const eh = player.eyeHeight();
+          const curFootY = cam.y - eh;
+          const spd = turbo ? 5.2 : 3.2;
+          if (ml > 0) {
+            moving = true; curMoveSpd = spd;
+            player.state.moveYaw = Math.atan2(mx, -mz);
+            const [rx, rz] = dormRooms.resolve(cam.x + (mx / ml) * spd * dt, cam.z + (mz / ml) * spd * dt, 0.34, curFootY);
+            cam.x = rx; cam.z = rz;
+            walkBob += dt * (turbo ? 11.5 : 8.0);
+          } else {
+            walkBob = 0;
+          }
+          const groundEye = dormRooms.floorHeightAt(cam.x, cam.z, curFootY) + eh;
+          if (keys['Space'] && onGround) { vy = 5.0; onGround = false; audio.playJump(); }
+          const wasAir = !onGround;
+          vy -= 20.0 * dt;
+          cam.y += vy * dt;
+          if (cam.y <= groundEye) {
+            cam.y = (onGround && groundEye - cam.y < 1.0) ? lerp(cam.y, groundEye, Math.min(1, dt * 18)) : groundEye;
+            vy = 0; onGround = true;
+            if (wasAir) audio.playLand();
+          }
+          cam.roll = lerp(cam.roll, 0, Math.min(1, dt * 8));
+          audio.updateMotor(0, false, false);
+          audio.updateSteps(moving, turbo, onGround, dt);
+        }
       } else if (activeRoom) {
         // 3 间实拍教室 / 食堂 / 图书馆室内步行（坐下学习时按 WASD/Space 自动起身！）
         let mx = 0, mz = 0;
@@ -1756,7 +2259,7 @@
         const nz = cam.z + bFwdZ * bikeSpeed * dt;
         const [rx, rz] = resolve(nx, nz, 1.05);
         if (Math.hypot(rx - nx, rz - nz) > 0.05) bikeSpeed *= 0.35;
-        cam.x = clamp(rx, -920, 920); cam.z = clamp(rz, -520, 520);
+        cam.x = clamp(rx, -920, 920); cam.z = clamp(rz, -hh + 2, 520);
         const gy = world.walkHeightAt(cam.x, cam.z);
         cam.y = lerp(cam.y, gy + 1.48 + activeBike.pitch * 0.45, Math.min(1, dt * 16)) + Math.sin(elapsed * 18) * Math.min(0.014, Math.abs(bikeSpeed) * 0.001);
         if (!Number.isFinite(cam.y) || cam.y < gy + 1.28) cam.y = gy + 1.48;
@@ -1824,13 +2327,27 @@
         audio.updateMotor(0, false, false);
         audio.updateSteps(false, false, true, dt);
       } else {
-        // 步行 / 个人校园小电驴（精确贴合山坡高度，5学分小电驴移速翻倍！）
+        // 步行 / 个人校园小电驴（精确贴合山坡高度，看台落座时按 WASD/Space 自动起身！）
         let mx = 0, mz = 0;
         if (keys['KeyW'] || keys['ArrowUp']) { mx += fwdX; mz += fwdZ; }
         if (keys['KeyS'] || keys['ArrowDown']) { mx -= fwdX; mz -= fwdZ; }
         if (keys['KeyD'] || keys['ArrowRight']) { mx += rgtX; mz += rgtZ; }
         if (keys['KeyA'] || keys['ArrowLeft']) { mx -= rgtX; mz -= rgtZ; }
         const ml = Math.hypot(mx, mz);
+        if (player.state.sitting && (ml > 0 || keys['Space'])) {
+          player.standUp();
+        }
+        if (player.state.sitting) {
+          walkBob = 0;
+          cam.x = player.state.sitAnchorX;
+          cam.z = player.state.sitAnchorZ;
+          cam.y = player.state.sitAnchorY + player.eyeHeight();
+          vy = 0; onGround = true;
+          cam.roll = lerp(cam.roll, 0, Math.min(1, dt * 8));
+          bikeTerrainPitch = lerp(bikeTerrainPitch, 0, Math.min(1, dt * 8));
+          audio.updateMotor(0, false, false);
+          audio.updateSteps(false, false, true, dt);
+        } else {
         const scooterMult = player.state.personalScooterOn ? 2.0 : 1.0;
         const spd = (turbo ? 10.0 : 5.0) * scooterMult * gameplay.getSpeedBuffMult();
         if (ml > 0) {
@@ -1843,7 +2360,7 @@
           walkBob = 0;
         }
         cam.x = clamp(cam.x, -920, 920);
-        cam.z = clamp(cam.z, -520, 520);
+        cam.z = clamp(cam.z, -hh + 2, 520);
         const eh = player.eyeHeight();
         const groundEye = world.walkHeightAt(cam.x, cam.z, cam.y - eh) + eh;
         if (keys['Space'] && onGround) { vy = 6.8; onGround = false; audio.playJump(); }
@@ -1860,6 +2377,7 @@
         bikeTerrainPitch = lerp(bikeTerrainPitch, 0, Math.min(1, dt * 8));
         audio.updateMotor(player.state.personalScooterOn && moving ? spd * 0.7 : 0, false, player.state.personalScooterOn);
         audio.updateSteps(moving && !player.state.personalScooterOn, turbo, onGround, dt);
+        }
       }
     }
 
@@ -1887,7 +2405,7 @@
       player.state.walkPhase = walkBob;
     }
 
-    if (!inDorm416 && !activeRoom && modeManager.mode !== 'MENU') checkLandmarks();
+    if (!inDorm416 && !inDormRooms && !activeRoom && modeManager.mode !== 'MENU') checkLandmarks();
 
     const targetFov = mode === 'drone' ? droneTargetFov : (mode === 'bike' ? (70 + clamp(Math.abs(bikeSpeed) * 0.55, 0, 10)) : 70);
     fovDeg = lerp(fovDeg, targetFov, Math.min(1, dt * 6));
@@ -1898,7 +2416,7 @@
     const eyeYFirst = cam.y + (mode === 'walk' && !player.state.personalScooterOn && onGround && moving && player.state.viewBlend < 0.2 ? Math.sin(walkBob) * 0.045 : 0);
     const camPose = player.computeCamera(
       { x: cam.x, y: eyeYFirst, z: cam.z, yaw: cam.yaw, pitch: pitchEff, roll: cam.roll },
-      inDorm416 || inTimeCapsule || !!activeRoom,
+      inDorm416 || inDormRooms || inTimeCapsule || !!activeRoom,
       mode,
       activeRoom ? activeRoom.bounds : null
     );
@@ -1915,7 +2433,7 @@
     const camUp = [view[1], view[5], view[9]];
     const camFwd = [-view[2], -view[6], -view[10]];
 
-    const skyState = computeSkyAndLight(timeOfDay, rainLevel);
+    const skyState = computeSkyAndLight(timeOfDay, rainLevel, mistLevel, superSunsetLevel);
 
     const dynVerts = world.buildDynamicVerts(
       elapsed,
@@ -1961,6 +2479,7 @@
     }
 
     /* ---------------- 渲染管线 ---------------- */
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
 
     if (inTimeCapsule) {
@@ -1975,7 +2494,14 @@
       gl.enable(gl.DEPTH_TEST);
       gl.disable(gl.BLEND);
       gl.useProgram(prog);
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, detailTex);
+      gl.uniform1i(U.uDetailTex, 4);
       gl.uniformMatrix4fv(U.uMVP, false, mvp);
+      gl.uniformMatrix4fv(U.uLightVP, false, IDENT_MAT4);
+      gl.uniform1f(U.uShadowEnabled, 0);
+      gl.uniform1f(U.uShadowStrength, 0);
+      gl.uniform1f(U.uPostFx, 0);
       gl.uniform3f(U.uCam, eyePos[0], eyePos[1], eyePos[2]);
       gl.uniform3fv(U.uLight, tcLight);
       gl.uniform3fv(U.uSunCol, tcSunCol);
@@ -2032,7 +2558,14 @@
       const inDynCount = dorm416.buildDynamicBuffer();
 
       gl.useProgram(prog);
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, detailTex);
+      gl.uniform1i(U.uDetailTex, 4);
       gl.uniformMatrix4fv(U.uMVP, false, mvp);
+      gl.uniformMatrix4fv(U.uLightVP, false, IDENT_MAT4);
+      gl.uniform1f(U.uShadowEnabled, 0);
+      gl.uniform1f(U.uShadowStrength, 0);
+      gl.uniform1f(U.uPostFx, 0);
       gl.uniform3f(U.uCam, eyePos[0], eyePos[1], eyePos[2]);
       gl.uniform3fv(U.uLight, inLight);
       gl.uniform3fv(U.uSunCol, inSunCol);
@@ -2102,6 +2635,62 @@
         }
       }
       window.__drawInfo = { inDorm416: true, staticCount: dorm416.staticCount, signCount: dorm416.signCount, err: gl.getError() };
+    } else if (inDormRooms) {
+      // 标准 6 层学生宿舍楼独立室内渲染管线（明亮温暖宿舍光照，与 416 彩蛋完全隔离！）
+      const dl = dormRooms.light;
+      gl.clearColor(dl.fog[0], dl.fog[1], dl.fog[2], 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+      gl.useProgram(prog);
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, detailTex);
+      gl.uniform1i(U.uDetailTex, 4);
+      gl.uniformMatrix4fv(U.uMVP, false, mvp);
+      gl.uniformMatrix4fv(U.uLightVP, false, IDENT_MAT4);
+      gl.uniform1f(U.uShadowEnabled, 0);
+      gl.uniform1f(U.uShadowStrength, 0);
+      gl.uniform1f(U.uPostFx, 0);
+      gl.uniform3f(U.uCam, eyePos[0], eyePos[1], eyePos[2]);
+      gl.uniform3fv(U.uLight, dl.dir);
+      gl.uniform3fv(U.uSunCol, dl.sun);
+      gl.uniform3fv(U.uSkyAmb, dl.sky);
+      gl.uniform3fv(U.uGndAmb, dl.gnd);
+      gl.uniform3fv(U.uFogCol, dl.fog);
+      gl.uniform1f(U.uFogNear, 18.0);
+      gl.uniform1f(U.uFogFar, 52.0);
+      gl.uniform1f(U.uExposure, 1.08);
+      gl.uniform1f(U.uNight, 0.12);
+      gl.uniform1f(U.uLateNight, 0.0);
+      gl.uniform1f(U.uRain, 0.0);
+      gl.uniform1f(U.uAssam, 0.0);
+      gl.uniform1f(U.uDrone, 0.0);
+      gl.uniform1f(U.uTime, elapsed);
+      gl.uniform4fv(U.uSeasonW, seasonW);
+      gl.uniform2f(U.uHalfSize, hw, hh);
+      gl.uniform1f(U.uFlat, 0);
+      gl.uniform1f(U.uUseTex, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, dormRooms.staticBuf);
+      bindMainLayout();
+      gl.drawArrays(gl.TRIANGLES, 0, dormRooms.staticCount);
+      const dormDynCount = dormRooms.buildDynamicBuffer(cam.y - player.eyeHeight());
+      if (dormDynCount > 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, dormRooms.dynBuf);
+        bindMainLayout();
+        gl.drawArrays(gl.TRIANGLES, 0, dormDynCount);
+      }
+      if (camPose.showAvatar) {
+        const avVerts = [];
+        player.appendAvatarMesh(avVerts, elapsed, false);
+        if (avVerts.length > 0) {
+          if (avVerts.length > dynScratch.length) dynScratch = new Float32Array(Math.ceil(avVerts.length * 1.35));
+          dynScratch.set(avVerts);
+          gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
+          if (avVerts.length > dynCap) { dynCap = dynScratch.length; gl.bufferData(gl.ARRAY_BUFFER, dynScratch, gl.DYNAMIC_DRAW); }
+          else { gl.bufferSubData(gl.ARRAY_BUFFER, 0, dynScratch.subarray(0, avVerts.length)); }
+          bindMainLayout();
+          gl.drawArrays(gl.TRIANGLES, 0, avVerts.length / STRIDE);
+        }
+      }
+      window.__drawInfo = { inDormRooms: true, floor: dormRooms.currentFloorFromY(cam.y - player.eyeHeight()) + 1 };
     } else if (activeRoom) {
       // 3 间实拍教室独立室内渲染管线（专业课机房 / 阶梯合堂大教室 / 智慧多媒体小教室）
       const rl = activeRoom.light;
@@ -2109,7 +2698,14 @@
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
 
       gl.useProgram(prog);
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, detailTex);
+      gl.uniform1i(U.uDetailTex, 4);
       gl.uniformMatrix4fv(U.uMVP, false, mvp);
+      gl.uniformMatrix4fv(U.uLightVP, false, IDENT_MAT4);
+      gl.uniform1f(U.uShadowEnabled, 0);
+      gl.uniform1f(U.uShadowStrength, 0);
+      gl.uniform1f(U.uPostFx, 0);
       gl.uniform3f(U.uCam, eyePos[0], eyePos[1], eyePos[2]);
       gl.uniform3fv(U.uLight, rl.dir);
       gl.uniform3fv(U.uSunCol, rl.sun);
@@ -2173,6 +2769,64 @@
       }
       window.__drawInfo = { inClassroom: activeRoom.id, staticCount: activeRoom.staticCount, signCount: activeRoom.signCount, err: gl.getError() };
     } else {
+    const wantShadowMap = (qualityLevel !== 'std') && skyState.shadowAlpha > 0.01 && !window.__skipBuild && !window.__skipShadows;
+    let lightVP = IDENT_MAT4;
+    let curSmSize = qualityLevel === 'cine' ? 2048 : 1024;
+    if (wantShadowMap) {
+      // Pass 0: 真·深度阴影贴图（围绕相机前方区域自动聚焦 + 纹素对齐防抖动）
+      ensureShadowFbo(curSmSize);
+      const smRadius = (mode === 'drone') ? 260.0 : 125.0;
+      const focusDist = smRadius * 0.36;
+      const fx = eyePos[0] + camFwd[0] * focusDist;
+      const fy = Math.max(-10, Math.min(80, eyePos[1] - 4.0));
+      const fz = eyePos[2] + camFwd[2] * focusDist;
+      const sdx = skyState.sunDir[0], sdy = Math.max(0.18, skyState.sunDir[1]), sdz = skyState.sunDir[2];
+      const slen = Math.hypot(sdx, sdy, sdz) || 1;
+      const lx = sdx / slen, ly = sdy / slen, lz = sdz / slen;
+      const lEye = [fx + lx * 210.0, fy + ly * 210.0, fz + lz * 210.0];
+      const lUp = Math.abs(ly) > 0.96 ? [0, 0, 1] : [0, 1, 0];
+      const lView = lookAt(lEye, [fx, fy, fz], lUp);
+      // 纹素对齐消除移动时的阴影边缘锯齿闪烁
+      const texelWorld = (smRadius * 2.0) / curSmSize;
+      const sxSnap = Math.round(lView[12] / texelWorld) * texelWorld;
+      const sySnap = Math.round(lView[13] / texelWorld) * texelWorld;
+      lView[12] = sxSnap;
+      lView[13] = sySnap;
+      const lProj = ortho(-smRadius, smRadius, -smRadius, smRadius, 12.0, 460.0);
+      lightVP = mul(lProj, lView);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, smFbo);
+      gl.viewport(0, 0, curSmSize, curSmSize);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(1.8, 3.0);
+      gl.useProgram(smProg);
+      gl.uniformMatrix4fv(SMU.uLightMVP, false, lightVP);
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, detailTex);
+      gl.uniform1i(SMU.uDetailTex, 4);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, buildingBuf);
+      bindShadowMapLayout();
+      const smDrawN = window.__buildCount ? Math.min(window.__buildCount, buildingCount) : buildingCount;
+      gl.drawArrays(gl.TRIANGLES, 0, smDrawN);
+      if (dynCount > 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
+        bindShadowMapLayout();
+        gl.drawArrays(gl.TRIANGLES, 0, dynCount);
+      }
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+    }
+
+    const wantPostFx = (qualityLevel !== 'std');
+    if (wantPostFx) ensurePostFbos(canvas.width, canvas.height);
+    const usePostFx = wantPostFx && fxReady;
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, usePostFx ? sceneFbo : null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(skyState.fogCol[0], skyState.fogCol[1], skyState.fogCol[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
 
@@ -2192,6 +2846,8 @@
       gl.uniform3fv(SU.uSunCol, skyState.sunCol);
       gl.uniform1f(SU.uNight, skyState.nightF);
       gl.uniform1f(SU.uRain, rainLevel);
+      gl.uniform1f(SU.uMist, mistLevel);
+      gl.uniform1f(SU.uSuperSunset, superSunsetLevel);
       gl.uniform1f(SU.uTime, elapsed);
       gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf);
       for (let loc = 1; loc <= 5; loc++) gl.disableVertexAttribArray(loc);
@@ -2204,7 +2860,18 @@
 
     // Pass 2: 真实 3D 山体坡度地形 + 远山裙边
     gl.useProgram(prog);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, detailTex);
+    gl.uniform1i(U.uDetailTex, 4);
     gl.uniformMatrix4fv(U.uMVP, false, mvp);
+    gl.uniformMatrix4fv(U.uLightVP, false, lightVP);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, smDepthTex || tex);
+    gl.uniform1i(U.uShadowMap, 3);
+    gl.uniform1f(U.uShadowEnabled, wantShadowMap ? 1.0 : 0.0);
+    gl.uniform1f(U.uShadowStrength, wantShadowMap ? Math.min(0.74, skyState.shadowAlpha * 2.15) : 0.0);
+    gl.uniform1f(U.uShadowTexel, 1.0 / Math.max(512, curSmSize));
+    gl.uniform1f(U.uPostFx, usePostFx ? 1.0 : 0.0);
     gl.uniform3f(U.uCam, eyePos[0], eyePos[1], eyePos[2]);
     gl.uniform3fv(U.uLight, skyState.sunDir);
     gl.uniform3fv(U.uSunCol, skyState.sunCol);
@@ -2219,6 +2886,8 @@
     gl.uniform1f(U.uNight, skyState.nightF);
     gl.uniform1f(U.uLateNight, lateNightF);
     gl.uniform1f(U.uRain, rainLevel);
+    gl.uniform1f(U.uMist, mistLevel);
+    gl.uniform1f(U.uSuperSunset, superSunsetLevel);
     gl.uniform1f(U.uAssam, assamMode ? 1.0 : 0.0);
     gl.uniform1f(U.uDrone, mode === 'drone' ? 1.0 : 0.0);
     gl.uniform1f(U.uTime, elapsed);
@@ -2260,8 +2929,8 @@
       gl.disable(gl.BLEND);
     }
 
-    // Pass 4: 贴合 3D 山体坡度的实时投影阴影（高度图 GPU 解码 + 模板去重）
-    if (skyState.shadowAlpha > 0.01 && !window.__skipBuild && !window.__skipShadows) {
+    // Pass 4: 贴合 3D 山体坡度的实时投影阴影（仅在标准画质未启用深度 Shadow Map 时作为回退）
+    if (!wantShadowMap && skyState.shadowAlpha > 0.01 && !window.__skipBuild && !window.__skipShadows) {
       gl.useProgram(shadowProg);
       gl.uniformMatrix4fv(SHU.uMVP, false, mvp);
       gl.uniform3fv(SHU.uSunDir, skyState.sunDir);
@@ -2340,6 +3009,27 @@
         gl.drawArrays(gl.TRIANGLES, 0, assamCount);
       }
 
+      // 角色脚底实时贴地接触阴影（画在马路/斑马线之上、角色鞋底之下，彻底告别背阴面浮空感！）
+      if (camPose.showAvatar && mode !== 'drone' && mode !== 'bus') {
+        const psCount = buildPlayerContactShadow(
+          player.state.x, player.state.y, player.state.z,
+          player.state.bodyYaw,
+          mode === 'bike' || player.state.personalScooterOn
+        );
+        gl.useProgram(decalProg);
+        gl.uniformMatrix4fv(DU.uMVP, false, mvp);
+        gl.uniform1f(DU.uAlphaScale, 1.0 - skyState.nightF * 0.32);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        gl.bindBuffer(gl.ARRAY_BUFFER, playerShadowBuf);
+        bindDecalLayout();
+        gl.drawArrays(gl.TRIANGLES, 0, psCount);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+        gl.useProgram(prog);
+      }
+
       if (dynCount > 0) {
         gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
         bindMainLayout();
@@ -2361,6 +3051,7 @@
         gl.uniform1f(SGU.uFogNear, (mode === 'drone' ? 1350 : 560) * (1.0 - rainLevel * 0.35));
         gl.uniform1f(SGU.uFogFar, (mode === 'drone' ? 5200 : 2300) * (1.0 - rainLevel * 0.30));
         gl.uniform1f(SGU.uNight, skyState.nightF);
+        gl.uniform1f(SGU.uPostFx, usePostFx ? 1.0 : 0.0);
         gl.uniform3f(SGU.uCam, eyePos[0], eyePos[1], eyePos[2]);
         gl.bindBuffer(gl.ARRAY_BUFFER, signMesh.buf);
         bindSignLayout();
@@ -2368,11 +3059,122 @@
       }
     }
     if (window.__noDepth) gl.enable(gl.DEPTH_TEST);
-    window.__drawInfo = { buildingCount, groundVertCount, dynCount };
+
+    // Pass 8: 半分辨率 SSAO + HDR Bloom 辉光 + 体积光(God Rays) + FXAA 抗锯齿 + ACES 电影调色
+    if (usePostFx) {
+      const bw = Math.max(2, fxW >> 1), bh = Math.max(2, fxH >> 1);
+      const sunsetF = Math.max(clamp(1.0 - Math.abs(skyState.sunDir[1] - 0.08) / 0.36, 0, 1) * (1.0 - skyState.nightF), superSunsetLevel);
+      const bloomThresh = lerp(1.04, 0.50, Math.max(skyState.nightF, sunsetF * 0.78, superSunsetLevel * 0.85, mistLevel * 0.45));
+      const baseBloomStr = lerp(0.28, 0.62, Math.max(skyState.nightF, sunsetF * 0.88, superSunsetLevel)) + rainLevel * 0.12 + mistLevel * 0.14;
+      const bloomStr = (qualityLevel === 'cine' ? baseBloomStr : baseBloomStr * 0.68);
+      const drawPostQuad = () => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, postQuadBuf);
+        for (let loc = 1; loc <= 5; loc++) gl.disableVertexAttribArray(loc);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      };
+
+      gl.disable(gl.DEPTH_TEST);
+      gl.depthMask(false);
+      gl.disable(gl.BLEND);
+
+      // 8-SSAO: 半分辨率屏幕空间环境光遮蔽（电影级开启，为墙角/柱脚/台阶阴角带来真实接触阴影！）
+      const useSsao = (qualityLevel === 'cine');
+      if (useSsao) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, ssaoFbo);
+        gl.viewport(0, 0, bw, bh);
+        gl.useProgram(ssaoProg);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, sceneDepthTex);
+        gl.uniform1i(SSU.uDepthTex, 0);
+        gl.uniform2f(SSU.uTexel, 1.0 / bw, 1.0 / bh);
+        gl.uniform1f(SSU.uNear, 0.14);
+        gl.uniform1f(SSU.uFar, 5800.0);
+        drawPostQuad();
+      }
+
+      // 8a. 高光提取 -> bloomFboA
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFboA);
+      gl.viewport(0, 0, bw, bh);
+      gl.useProgram(brightProg);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+      gl.uniform1i(BRU.uTex, 0);
+      gl.uniform1f(BRU.uThreshold, bloomThresh);
+      drawPostQuad();
+
+      // 8b. 高斯可分离模糊（电影级做 2 轮宽半径柔和泛光，高清做 1 轮）
+      gl.useProgram(blurProg);
+      const blurIters = (qualityLevel === 'cine') ? 2 : 1;
+      for (let bi = 0; bi < blurIters; bi++) {
+        const sp = 1.0 + bi * 0.85;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFboB);
+        gl.bindTexture(gl.TEXTURE_2D, bloomTexA);
+        gl.uniform1i(BLU.uTex, 0);
+        gl.uniform2f(BLU.uDir, sp / bw, 0.0);
+        drawPostQuad();
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFboA);
+        gl.bindTexture(gl.TEXTURE_2D, bloomTexB);
+        gl.uniform1i(BLU.uTex, 0);
+        gl.uniform2f(BLU.uDir, 0.0, sp / bh);
+        drawPostQuad();
+      }
+
+      // 计算太阳屏幕空间 UV，用于在清晨迷雾 / 晚霞 / 超级晚霞时发射柔和丁达尔体积光束
+      const sunFarX = eyePos[0] + skyState.sunDir[0] * 1000.0;
+      const sunFarY = eyePos[1] + skyState.sunDir[1] * 1000.0;
+      const sunFarZ = eyePos[2] + skyState.sunDir[2] * 1000.0;
+      const scX = mvp[0] * sunFarX + mvp[4] * sunFarY + mvp[8]  * sunFarZ + mvp[12];
+      const scY = mvp[1] * sunFarX + mvp[5] * sunFarY + mvp[9]  * sunFarZ + mvp[13];
+      const scW = mvp[3] * sunFarX + mvp[7] * sunFarY + mvp[11] * sunFarZ + mvp[15];
+      const sunInFront = (scW > 0.01) ? 1.0 : 0.0;
+      const sunU = sunInFront ? (scX / scW) * 0.5 + 0.5 : 0.5;
+      const sunV = sunInFront ? (scY / scW) * 0.5 + 0.5 : 0.5;
+      const sunOnScreen = sunInFront * clamp(1.0 - Math.hypot(sunU - 0.5, sunV - 0.5) * 0.85, 0, 1);
+      const godRayBase = Math.max(sunsetF * 0.55, superSunsetLevel * 0.95, mistLevel * 0.85) * (1.0 - skyState.nightF) * (1.0 - rainLevel * 0.7);
+      const godRayAmt = (qualityLevel === 'cine' ? 1.0 : 0.55) * godRayBase * sunOnScreen;
+      const grCol = mistLevel > 0.35
+        ? [1.05, 0.96, 0.82]
+        : (superSunsetLevel > 0.35 ? [1.22, 0.56, 0.26] : [1.08, 0.74, 0.42]);
+
+      // 8c. 最终合成到默认屏幕：FXAA 抗锯齿 + SSAO 接触暗角 + HDR Bloom + 体积光 + ACES 电影调色
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.useProgram(compProg);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+      gl.uniform1i(CPU.uScene, 0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, bloomTexA);
+      gl.uniform1i(CPU.uBloom, 1);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, ssaoTex);
+      gl.uniform1i(CPU.uSsao, 2);
+      gl.uniform2f(CPU.uTexel, 1.0 / fxW, 1.0 / fxH);
+      gl.uniform1f(CPU.uBloomStrength, bloomStr);
+      gl.uniform1f(CPU.uSsaoStrength, useSsao ? 0.56 : 0.0);
+      gl.uniform1f(CPU.uFxaa, 1.0);
+      gl.uniform1f(CPU.uNight, skyState.nightF);
+      gl.uniform1f(CPU.uSunset, sunsetF);
+      gl.uniform1f(CPU.uSuperSunset, superSunsetLevel);
+      gl.uniform1f(CPU.uMist, mistLevel);
+      gl.uniform1f(CPU.uSharpen, qualityLevel === 'cine' ? 0.16 : 0.0);
+      gl.uniform2f(CPU.uSunScreen, sunU, sunV);
+      gl.uniform1f(CPU.uGodRayAmt, godRayAmt);
+      gl.uniform3f(CPU.uGodRayCol, grCol[0], grCol[1], grCol[2]);
+      drawPostQuad();
+
+      gl.depthMask(true);
+      gl.enable(gl.DEPTH_TEST);
+    }
+
+    window.__drawInfo = { buildingCount, groundVertCount, dynCount, qualityLevel, wantShadowMap, usePostFx };
     }
 
     // 2D 雨丝层每帧流畅绘制（室内自动清空）
-    ui.drawRain((inDorm416 || inTimeCapsule || activeRoom) ? 0 : rainLevel, dt, (inDorm416 || inTimeCapsule || activeRoom) ? 0 : skyState.nightF);
+    ui.drawRain((inDorm416 || inDormRooms || inTimeCapsule || activeRoom) ? 0 : rainLevel, dt, (inDorm416 || inDormRooms || inTimeCapsule || activeRoom) ? 0 : skyState.nightF);
 
     if (window.__wantSnap) {
       window.__wantSnap = false;
@@ -2403,6 +3205,16 @@
       } else if (inDorm416) {
         const hit = dorm416.findInteriorInteract(cam.x, cam.z);
         if (hit) promptText = hit.prompt;
+      } else if (inDormRooms) {
+        const fl = dormRooms.currentFloorFromY(cam.y - player.eyeHeight()) + 1;
+        const maxF = (dormRooms.activeBuilding && dormRooms.activeBuilding.floors) ? dormRooms.activeBuilding.floors : 6;
+        const bName = dormRooms.activeBuilding ? dormRooms.activeBuilding.buildingName : '学生宿舍';
+        if (player.state.sitting) {
+          promptText = '📖 [' + bName + ' ' + fl + 'F/' + maxF + 'F] 正在寝室书桌自习中… 按 [E] 或 [WASD] 起身';
+        } else {
+          const hit = dormRooms.interact(cam.x, cam.y - player.eyeHeight(), cam.z);
+          promptText = hit ? hit.prompt : ('🏠 ' + bName + ' · 当前 ' + fl + 'F/' + maxF + 'F（' + fl + '01~' + fl + '28 共 28 间 · 走近门口按 [E] 开门进屋 · 南端楼梯换层）');
+        }
       } else if (activeRoom) {
         if (player.state.sitting) {
           promptText = '✍️ 正在认真学习中… 按 [E] 或 [WASD] 起身（拖动鼠标可 360° 观看）';
@@ -2411,20 +3223,29 @@
           if (hit) promptText = hit.prompt;
         }
       } else if (mode === 'walk') {
+        if (player.state.sitting) {
+          promptText = '🏟️ 正在看台观赛中… 按 [E] 或 [WASD] 起身（拖动鼠标可 360° 环顾球场）';
+        } else {
         promptText = modeManager.getStoryPrompt(cam.x, cam.z)
           || gameplay.getInteractPrompt(cam.x, cam.z)
           || easterEggs.getPrompt(cam.x, cam.z);
         if (!promptText) {
           const portal = classrooms.findNearOutdoorPortal(cam.x, cam.z);
           if (portal) promptText = '🏫 按 [E] 进入 ' + portal.title;
+          else {
+            const dp = dormRooms.findNearOutdoorPortal(cam.x, cam.z);
+            if (dp) promptText = '🏠 按 [E] 进入 ' + dp.title;
+          }
         }
         if (!promptText) {
           const cat = findNearestCat(4.8);
           const sball = world.findNearestSoccerBall && world.findNearestSoccerBall(cam.x, cam.y - player.eyeHeight(), cam.z, 2.85);
+          const seat = world.findNearestOutdoorSeat && world.findNearestOutdoorSeat(cam.x, cam.y - player.eyeHeight(), cam.z, 2.4);
           const nb = findNearestBus(8.0);
           const bk = findNearestBike(5.5);
           if (cat) promptText = '按 [E] 撸一撸 ' + cat.name + ' 🐱';
           else if (sball) promptText = '⚽ 按 [E] 大力抽射（或直接跑过去带球踢进门网！累计进球 ' + soccerGoals + '）';
+          else if (seat) promptText = '💺 按 [E] 坐下观赛 · ' + seat.label;
           else if (nb) promptText = '按 [E] 乘上 ' + nb.name;
           else if (bk) {
             if (!isBikeUnlockedInCurrentMode(bk)) {
@@ -2434,6 +3255,7 @@
               promptText = '🛵 按 [E] 骑上 ' + bk.label + '（已扫码解锁）';
             }
           }
+        }
         }
       }
     }

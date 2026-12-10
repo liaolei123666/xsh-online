@@ -11,6 +11,8 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
   const colliders = [];
   const solidColliders = []; // 校门门墩/围墙/花坛/景石等实体防穿墙碰撞体
   const walkSurfaces = [];   // 楼梯/高台/球场等可正常行走抬升表面
+  const outdoorSeats = [];   // 室外可坐看台/观赛台阶座位（按 E 坐下观赛）
+  const dormDoorPortals = []; // 全校所有实景宿舍大门精准坐标（供 dorm_rooms.js 100% 对齐每个真实门头！）
   const allRoads = [];       // 全校完整道路折线（供大小地图完整可视化）
   const builtRoadSegs = [];  // 已建成路段精确表面注册表（提前声明避免任何 TDZ 报错！）
   const lampPositions = [];
@@ -555,50 +557,89 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
       const yaw = longYaw;
       const cY = Math.cos(yaw), sY = Math.sin(yaw);
       const fX = 0.878, fZ = 0.478; // 指向操场跑道方向（东南）
-      const standBase = baseY;
+      // 严格对齐田径场跑道中心标高 sy，彻底消除看台前广场与红跑道之间的高差断崖与缝隙！
+      const standBase = H(cx + fX * 49.0, cz + fZ * 49.0);
       // 深入地基至 -9.5m，彻底封堵看台西侧/底部与斜坡马路之间的所有缝隙与悬空漏洞！
       const botY = Math.min(minY, standBase) - 9.5;
       const tiers = 9;
       const stepD = 0.96, stepH = 0.58;
       const sections = [
-        { off: -39.5, len: 19.2, col: [0.94, 0.78, 0.16] }, // 北侧亮黄区
-        { off: -19.8, len: 19.2, col: [0.22, 0.62, 0.92] }, // 中北天蓝区
-        { off: 0.0,   len: 19.6, col: [0.88, 0.24, 0.22] }, // 中央珊瑚红区
-        { off: 19.8,  len: 19.2, col: [0.22, 0.62, 0.92] }, // 中南天蓝区
-        { off: 39.5,  len: 19.2, col: [0.94, 0.78, 0.16] }  // 南侧亮黄区
+        { off: -39.5, len: 19.2, col: [0.94, 0.78, 0.16], name: '北侧亮黄观赛区' },
+        { off: -19.8, len: 19.2, col: [0.22, 0.62, 0.92], name: '中北天蓝观赛区' },
+        { off: 0.0,   len: 19.6, col: [0.88, 0.24, 0.22], name: '中央主看台红区' },
+        { off: 19.8,  len: 19.2, col: [0.22, 0.62, 0.92], name: '中南天蓝观赛区' },
+        { off: 39.5,  len: 19.2, col: [0.94, 0.78, 0.16], name: '南侧亮黄观赛区' }
       ];
-      // 1) 前缘临跑道 1.05m 白色安全护栏矮墙 + 底部全封闭实心大基座（彻底无孔洞）
-      addBox(verts, cx + fX * 0.1, botY, cz + fZ * 0.1, 102.6, (standBase + 1.08) - botY, 9.9, yaw, [0.82, 0.82, 0.80], [0, 0]);
-      addBox(verts, cx + fX * 4.75, botY, cz + fZ * 4.75, 102.4, (standBase + 1.16) - botY, 0.56, yaw, [0.92, 0.92, 0.90], [0, 0]);
-      // 2) 9 级逐级向后升高实体阶梯混凝土主体 + 顶部彩色座椅面（重叠 0.14m 零缝隙！）
+      const seatFaceYaw = Math.atan2(fX, -fZ);
+      const trackApronY = standBase + 0.255; // 与跑道(sy+0.26)和白道牙(sy+0.29)完全齐平，零台阶零缝隙！
+      // 0) 看台与田径场跑道外缘白道牙(fOff=6.9)之间无缝齐平混凝土前广场（fOff=4.4..7.3）+ 锁定下方地形绝不穿出草角
+      const apA = [cx + cY * -51.5 + fX * 4.4, cz + sY * -51.5 + fZ * 4.4];
+      const apB = [cx + cY * 51.5 + fX * 4.4,  cz + sY * 51.5 + fZ * 4.4];
+      const apC = [cx + cY * 51.5 + fX * 7.6,  cz + sY * 51.5 + fZ * 7.6];
+      const apD = [cx + cY * -51.5 + fX * 7.6, cz + sY * -51.5 + fZ * 7.6];
+      if (terrain.carveBuildingPad) {
+        terrain.carveBuildingPad([apA, apB, apC, apD], standBase - 0.15, { innerR: 11.5, outerR: 20.0 });
+      }
+      addNoFoliageBox(cx + fX * 5.8, cz + fZ * 5.8, 104.0, 5.0, yaw);
+      addNoFoliageBox(cx, cz, 106.0, 15.0, yaw);
+      addBox(verts, cx + fX * 5.85, botY, cz + fZ * 5.85, 103.6, trackApronY - botY, 3.0, yaw, [0.82, 0.81, 0.78], [8, 0]);
+      addWalkDeck(cx + fX * 5.85, cz + fZ * 5.85, 103.8, 3.2, yaw, trackApronY + 0.02);
+      // 1) 底部全封闭实心大基座 + 分段前缘矮墙（在 -29.6 / 0 / +29.6 三处留出 3.8m 宽无障碍登台入口阶梯，不再一堵死墙挡路！）
+      addBox(verts, cx + fX * 0.1, botY, cz + fZ * 0.1, 102.6, (standBase + 1.06) - botY, 9.9, yaw, [0.82, 0.82, 0.80], [0, 0]);
+      const wallSegs = [[-51.1, -31.5], [-27.7, -1.9], [1.9, 27.7], [31.5, 51.1]];
+      for (const [s0, s1] of wallSegs) {
+        const sm = (s0 + s1) * 0.5, sl = s1 - s0;
+        addBox(verts, cx + cY * sm + fX * 4.75, botY, cz + sY * sm + fZ * 4.75, sl, (standBase + 1.16) - botY, 0.56, yaw, [0.92, 0.92, 0.90], [0, 0]);
+      }
+      // 3 处从跑道前广场直登第一排看台的实体混凝土阶梯 + 平滑斜坡
+      for (const aOff of [-29.6, 0.0, 29.6]) {
+        for (let st = 0; st < 4; st++) {
+          const t = (st + 1) / 4;
+          const sf = 6.25 - st * 0.48;
+          const syStep = trackApronY + t * ((standBase + 1.08) - trackApronY);
+          const sx = cx + cY * aOff + fX * sf, sz = cz + sY * aOff + fZ * sf;
+          addBox(verts, sx, botY, sz, 3.8, syStep - botY, 0.56, yaw, [0.88, 0.87, 0.84], [0, 0]);
+        }
+        const e0x = cx + cY * aOff + fX * 6.6, e0z = cz + sY * aOff + fZ * 6.6;
+        const e1x = cx + cY * aOff + fX * 4.3, e1z = cz + sY * aOff + fZ * 4.3;
+        addWalkRamp(e0x, e0z, trackApronY + 0.03, e1x, e1z, standBase + 1.10, 2.0, true);
+      }
+      // 2) 9 级逐级向后升高实体阶梯混凝土主体 + 顶部彩色座椅面（重叠 0.16m 零缝隙！）+ 注册全部可坐观赛座位
       for (let t = 0; t < tiers; t++) {
         const fOff = 4.2 - t * stepD;
         const yTop = standBase + 1.05 + t * stepH;
         const rx = cx + fX * fOff, rz = cz + fZ * fOff;
         // 实心混凝土阶梯底座
         addBox(verts, rx, botY, rz, 102.2, yTop - botY, stepD + 0.16, yaw, [0.86, 0.86, 0.84], [0, 0]);
-        // 5 大彩虹分区座椅带
+        // 5 大彩虹分区座椅带 + 可互动落座点
         for (const sec of sections) {
           const sx = rx + cY * sec.off, sz = rz + sY * sec.off;
           addBox(verts, sx, yTop, sz, sec.len - 0.6, 0.24, 0.66, yaw, sec.col, [0, 0]);
+          const halfSpan = (sec.len - 2.2) * 0.5;
+          for (let u = -halfSpan; u <= halfSpan + 0.1; u += 3.2) {
+            outdoorSeats.push({
+              x: sx + cY * u + fX * 0.08,
+              y: yTop - 0.20,
+              z: sz + sY * u + fZ * 0.08,
+              yaw: seatFaceYaw,
+              label: '体育场看台 · ' + sec.name + ' 第' + (t + 1) + '排'
+            });
+          }
         }
       }
       // 3) 后排高耸观景走廊填实顶板 + 1.15m 后背安全护栏墙 + 南北两端实心封口挡墙（零缺口、不掉坑！）
       const rearTop = standBase + 1.05 + (tiers - 1) * stepH;
       addBox(verts, cx - fX * 3.95, botY, cz - fZ * 3.95, 102.6, rearTop - botY, 1.85, yaw, [0.86, 0.86, 0.84], [0, 0]);
       addBox(verts, cx - fX * 4.65, botY, cz - fZ * 4.65, 102.8, (rearTop + 1.18) - botY, 0.68, yaw, [0.90, 0.89, 0.86], [0, 0]);
+      addSolidBoxCollider(cx - fX * 4.65, cz - fZ * 4.65, 102.8, 0.72, yaw, '体育场看台后墙');
       for (const endS of [-51.1, 51.1]) {
         const ex = cx + cY * endS, ez = cz + sY * endS;
         addBox(verts, ex, botY, ez, 0.72, (rearTop + 1.18) - botY, 9.9, yaw, [0.88, 0.87, 0.84], [0, 0]);
+        addSolidBoxCollider(ex, ez, 0.76, 9.9, yaw, '体育场看台侧墙');
       }
-      // 注册看台顶层走廊与阶梯整体防掉坑行走面
-      addWalkDeck(cx - fX * 3.95, cz - fZ * 3.95, 102.0, 1.8, yaw, rearTop + 0.04);
-      // 4) 3 条白色混凝土观赛楼梯过道（注册可行走斜坡，可直接走上最高排看球！）
-      for (const aOff of [-29.6, 0.0, 29.6]) {
-        const ax0 = cx + cY * aOff + fX * 4.3, az0 = cz + sY * aOff + fZ * 4.3;
-        const ax1 = cx + cY * aOff - fX * 3.8, az1 = cz + sY * aOff - fZ * 3.8;
-        addWalkRamp(ax0, az0, standBase + 1.10, ax1, az1, rearTop + 0.26, 1.8, false);
-      }
+      // 注册看台整幅 9 级阶梯 + 顶层走廊防掉坑平滑行走面（可自由走上任意一排任意一个座位！）
+      addWalkDeck(cx - fX * 3.95, cz - fZ * 3.95, 102.0, 1.9, yaw, rearTop + 0.04);
+      addWalkRamp(cx + fX * 4.3, cz + fZ * 4.3, standBase + 1.12, cx - fX * 3.8, cz - fZ * 3.8, rearTop + 0.20, 50.6, true);
       // 5) 标志性中央 44m 高挑白色张拉膜遮阳大棚 + 5 根斜撑白钢主桅柱 + 棚下球场暖白灯条
       const roofY = rearTop + 4.3;
       addBox(verts, cx + fX * 0.4, roofY, cz + fZ * 0.4, 44.0, 0.42, 12.2, yaw, [0.97, 0.98, 1.0], [0, 0]);
@@ -614,9 +655,10 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
         minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]);
         minz = Math.min(minz, p[1]); maxz = Math.max(maxz, p[1]);
       }
+      // noBlock: true 让玩家可直接从田径场走上看台并落座观赛，后墙与两侧仍由实体围墙防穿出
       colliders.push({
         name: b.name, cat: info.cat, floors: 2, height: rearTop + 4.8 - standBase,
-        baseY: standBase, topY: rearTop + 4.8, ring, cx, cz, minx, maxx, minz, maxz
+        baseY: standBase, topY: rearTop + 4.8, ring, cx, cz, minx, maxx, minz, maxz, noBlock: true
       });
       continue;
     }
@@ -1032,6 +1074,245 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
       continue;
     }
 
+    // 综合楼（吉美）：1:1 复刻实拍图新古典三段式建筑体量 ——
+    // 东翼主楼(6层 18.6m + 粗壮转角石墩 + 细密竖柱 + 1F/5F双道突出腰线 + 屋顶空调机组)
+    // + 中央架空过街连桥(底净空 6.2m，顶高 16.4m，正中通高深蓝灰落地大玻璃幕墙 + 两侧细密竖柱)
+    // + 西翼主楼(6层 18.6m + 屋顶高挑玻璃采光天窗棚 + 空调机组阵列 + 靠中庭转角竖排「综合楼」石碑)
+    if (b.name === '吉美' && ring.length === 12) {
+      const H_WING = 18.6;
+      const H_BRIDGE_BOT = 6.2;
+      const H_BRIDGE_TOP = 16.4;
+      const wingCol = [0.91, 0.86, 0.75];
+      const podiumCol = [0.80, 0.78, 0.74];
+      const roofCol = [0.34, 0.36, 0.39];
+      const trimCol = [0.95, 0.91, 0.82];
+      const parapetCol = [0.89, 0.84, 0.73];
+      const goldLed = [1.0, 0.88, 0.54];
+      const botBuried = Math.min(minY, baseY) - 6.5;
+
+      function buildJimeiWing(p0, p1, p2, p3, hasSkylight, wingTag) {
+        const wPts = [p0, p1, p2, p3];
+        const wCx = (p0[0] + p1[0] + p2[0] + p3[0]) * 0.25;
+        const wCz = (p0[1] + p1[1] + p2[1] + p3[1]) * 0.25;
+        const uDx = p3[0] - p0[0], uDz = p3[1] - p0[1];
+        const uLen = Math.hypot(uDx, uDz) || 1;
+        const vDx = p1[0] - p0[0], vDz = p1[1] - p0[1];
+        const vLen = Math.hypot(vDx, vDz) || 1;
+        const ux = uDx / uLen, uz = uDz / uLen;
+        const vx = vDx / vLen, vz = vDz / vLen;
+        const wYaw = Math.atan2(uz, ux);
+        const atW = (lu, lv) => [wCx + ux * lu + vx * lv, wCz + uz * lu + vz * lv];
+
+        // 1) 外扩 2.4m 实心抬高台地基座
+        addBox(verts, wCx, botBuried, wCz, uLen + 4.8, (baseY + 0.12) - botBuried, vLen + 4.8, wYaw, podiumCol, [6, 0]);
+        addBox(verts, wCx, baseY + 0.08, wCz, uLen + 4.9, 0.14, vLen + 4.9, wYaw, [0.86, 0.84, 0.80], [0, 0]);
+
+        // 2) 四周 6 层新古典立面（粗壮转角石墩 + 2.6m 细密通高竖柱 + 1F/5F 突出双腰线 + 顶层女儿墙挑檐）
+        const wTop = baseY + H_WING;
+        let uAcc = 0;
+        for (let i = 0; i < 4; i++) {
+          const a = wPts[i], c = wPts[(i + 1) % 4];
+          let nx = c[1] - a[1], nz = -(c[0] - a[0]);
+          const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
+          if ((a[0] + c[0]) * 0.5 * nx + (a[1] + c[1]) * 0.5 * nz < wCx * nx + wCz * nz) { nx = -nx; nz = -nz; }
+          const segL = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+          const dx = (c[0] - a[0]) / segL, dz = (c[1] - a[1]) / segL;
+          const eYaw = Math.atan2(dz, dx);
+          const u0 = uAcc, u1 = uAcc + segL; uAcc = u1;
+          const cBot = [wingCol[0] * 0.89, wingCol[1] * 0.88, wingCol[2] * 0.86];
+          const cTop = [wingCol[0] * 1.02, wingCol[1] * 1.02, wingCol[2] * 1.00];
+          const n = [nx, 0, nz], pr = [1, 6];
+          tri(verts, [a[0], baseY, a[1]], [c[0], baseY, c[1]], [c[0], wTop, c[1]], n, cBot, cBot, cTop, [u0, 0], [u1, 0], [u1, H_WING], pr);
+          tri(verts, [a[0], baseY, a[1]], [c[0], wTop, c[1]], [a[0], wTop, a[1]], n, cBot, cTop, cTop, [u0, 0], [u1, H_WING], [u0, H_WING], pr);
+
+          // 两端粗壮转角宽石墩（1:1 复刻实拍图厚重框柱！）
+          for (const endOff of [1.2, segL - 1.2]) {
+            const px = a[0] + dx * endOff + nx * 0.24;
+            const pz = a[1] + dz * endOff + nz * 0.24;
+            addBox(verts, px, baseY, pz, 2.25, H_WING + 0.55, 0.56, eYaw, wingCol, [1, 0]);
+          }
+          // 中间细密均匀排列的通高窄石材竖柱（每 ~2.6m 一根，实拍图最具辨识度的韵律感！）
+          const innerSpan = Math.max(4, segL - 4.8);
+          const pilN = Math.max(3, Math.round(innerSpan / 2.65));
+          for (let k = 0; k <= pilN; k++) {
+            const dPos = 2.4 + (k / pilN) * innerSpan;
+            const px = a[0] + dx * dPos + nx * 0.20;
+            const pz = a[1] + dz * dPos + nz * 0.20;
+            addBox(verts, px, baseY, pz, 0.36, H_WING + 0.35, 0.44, eYaw, wingCol, [1, 0]);
+          }
+          // 实拍同款两道突出水平石材腰线（1F 顶部 + 5F/6F 分隔腰线）+ 顶部厚重双层挑檐 + 夜景金灯带
+          const mx = (a[0] + c[0]) * 0.5, mz = (a[1] + c[1]) * 0.5;
+          addBox(verts, mx + nx * 0.32, baseY + 3.55, mz + nz * 0.32, segL + 0.4, 0.42, 0.68, eYaw, trimCol, [1, 0]);
+          addBox(verts, mx + nx * 0.36, baseY + 14.75, mz + nz * 0.36, segL + 0.5, 0.52, 0.76, eYaw, trimCol, [1, 0]);
+          addBox(verts, mx + nx * 0.38, wTop - 0.12, mz + nz * 0.38, segL + 0.6, 0.56, 0.84, eYaw, trimCol, [1, 0]);
+          addBox(verts, mx + nx * 0.12, wTop + 0.40, mz + nz * 0.12, segL + 0.2, 0.82, 0.44, eYaw, parapetCol, [0, 0]);
+          addBox(verts, mx + nx * 0.62, wTop + 0.14, mz + nz * 0.62, segL + 0.3, 0.14, 0.14, eYaw, goldLed, [7, 1.35]);
+        }
+
+        // 3) 屋顶（西翼按实拍加高挑双坡玻璃采光天窗棚 + 两侧屋顶白色中央空调机组与设备间！）
+        const rY = wTop + 0.05;
+        quad(verts,
+          [p0[0], rY, p0[1]], [p3[0], rY, p3[1]], [p2[0], rY, p2[1]], [p1[0], rY, p1[1]],
+          [0, 1, 0], roofCol, [0, 0]
+        );
+        if (hasSkylight) {
+          // 实拍同款高出屋面约 2.0m 的透明蓝灰玻璃采光天窗棚（带银灰铝合金钢构框架！）
+          const skW = 16.5, skD = 11.5, skH = 1.85;
+          const [skX, skZ] = atW(2.0, -6.0);
+          // 玻璃天窗四周半透明感蓝灰玻璃立面 + 略微拱起玻璃顶面
+          addBox(verts, skX, rY, skZ, skW, skH, skD, wYaw, [0.46, 0.64, 0.78], [8, 0]);
+          addBox(verts, skX, rY + skH, skZ, skW + 0.3, 0.26, skD + 0.3, wYaw, [0.58, 0.74, 0.86], [8, 0]);
+          // 银灰铝合金网格框架骨肋
+          const alCol = [0.76, 0.80, 0.84];
+          for (let gi = -3; gi <= 3; gi++) {
+            const [gx, gz] = atW(2.0 + (gi / 3) * (skW * 0.49), -6.0);
+            addBox(verts, gx, rY, gz, 0.16, skH + 0.32, skD + 0.35, wYaw, alCol, [0, 0]);
+          }
+          for (let gj = -2; gj <= 2; gj++) {
+            const [gx, gz] = atW(2.0, -6.0 + (gj / 2) * (skD * 0.49));
+            addBox(verts, gx, rY + skH + 0.14, gz, skW + 0.35, 0.16, 0.16, wYaw, alCol, [0, 0]);
+          }
+        }
+        // 屋顶实拍同款白色中央空调机组阵列与设备间
+        const [phX, phZ] = atW(-8.0, 12.0);
+        addBox(verts, phX, rY, phZ, 8.5, 2.4, 6.2, wYaw, parapetCol, [0, 0]);
+        for (let hi = -2; hi <= 2; hi++) {
+          const [hx, hz] = atW(hi * 4.8, -vLen * 0.34);
+          addBox(verts, hx, rY, hz, 2.8, 1.35, 2.1, wYaw, [0.90, 0.92, 0.94], [0, 0]);
+          addBox(verts, hx, rY + 1.35, hz, 2.5, 0.12, 1.8, wYaw, [0.36, 0.40, 0.45], [0, 0]);
+        }
+
+        // 实拍同款：在西翼靠近中央隧道口的宽大转角石柱正面挂竖排「综合楼」石碑！
+        if (signage && wingTag === 'west') {
+          const px = p3[0] - ux * 1.4 - vx * 0.62;
+          const pz = p3[1] - uz * 1.4 - vz * 0.62;
+          signage.addSignQuad(px, baseY + 10.6, pz, 1.35, 5.2, -vx, -vz, 'v_jimei', 0.12);
+        }
+
+        let wMinx = 1e9, wMaxx = -1e9, wMinz = 1e9, wMaxz = -1e9;
+        for (const p of wPts) {
+          wMinx = Math.min(wMinx, p[0]); wMaxx = Math.max(wMaxx, p[0]);
+          wMinz = Math.min(wMinz, p[1]); wMaxz = Math.max(wMaxz, p[1]);
+        }
+        colliders.push({
+          name: wingTag === 'west' ? '吉美' : '吉美(东翼)',
+          cat: info.cat, floors: 6, height: H_WING,
+          baseY, topY: wTop, ring: wPts, cx: wCx, cz: wCz,
+          minx: wMinx, maxx: wMaxx, minz: wMinz, maxz: wMaxz
+        });
+      }
+
+      // 1) 西翼（带屋顶高挑玻璃采光天窗棚 + 转角「综合楼」竖牌） & 东翼
+      buildJimeiWing(ring[0], ring[1], ring[2], ring[11], true, 'west');
+      buildJimeiWing(ring[8], ring[5], ring[6], ring[7], false, 'east');
+
+      // 2) 中央架空过街连桥（1:1 复刻特写实拍图：
+      //    底部双层厚重过梁 + 中段正中 3 层通高拱券大玻璃幕墙(带半圆钢拱架与4x6格栅) + 左右宽厚实心主墩柱 +
+      //    每侧3根宽厚石材柱夹深暗窄缝 + 5F 突出双层腰线 + 顶层全排宽石材短柱夹窄缝 + 顶部深灰檐顶！）
+      const b0 = ring[10], b1 = ring[3], b2 = ring[4], b3 = ring[9];
+      const brCx = (b0[0] + b1[0] + b2[0] + b3[0]) * 0.25;
+      const brCz = (b0[1] + b1[1] + b2[1] + b3[1]) * 0.25;
+      const buDx = b3[0] - b0[0], buDz = b3[1] - b0[1];
+      const buLen = Math.hypot(buDx, buDz) || 1;
+      const bvDx = b1[0] - b0[0], bvDz = b1[1] - b0[1];
+      const bvLen = Math.hypot(bvDx, bvDz) || 1;
+      const bux = buDx / buLen, buz = buDz / buLen;
+      const bvx = bvDx / bvLen, bvz = bvDz / bvLen;
+      const brYaw = Math.atan2(buz, bux);
+      const brBotY = baseY + H_BRIDGE_BOT;
+      const midTopY = brBotY + 7.4;    // 中段 2F-4F 顶高
+      const brTopY = midTopY + 3.0;    // 顶层 5F 顶高 (= baseY + 16.6)
+      const brH = brTopY - brBotY;
+      const darkRecess = [0.16, 0.20, 0.24];
+      const glassBlue  = [0.18, 0.34, 0.44];
+      const mullCol    = [0.22, 0.27, 0.32];
+
+      // 连桥内缩深暗背景主体盒（用来衬托外侧厚重暖米石材柱之间的深暗窄缝阴影！）
+      addBox(verts, brCx, brBotY, brCz, buLen + 0.6, brH, bvLen - 0.55, brYaw, darkRecess, [0, 0]);
+      // 底部厚重双层水平过梁 + 中段/顶层之间突出双层腰线 + 顶部双层挑檐 + 深灰金属屋顶压顶
+      addBox(verts, brCx, brBotY - 0.14, brCz, buLen + 1.4, 0.52, bvLen + 0.85, brYaw, trimCol, [1, 0]);
+      addBox(verts, brCx, brBotY + 0.36, brCz, buLen + 1.2, 0.24, bvLen + 0.55, brYaw, wingCol, [1, 0]);
+      addBox(verts, brCx, midTopY - 0.14, brCz, buLen + 1.4, 0.48, bvLen + 0.88, brYaw, trimCol, [1, 0]);
+      addBox(verts, brCx, midTopY + 0.32, brCz, buLen + 1.2, 0.24, bvLen + 0.56, brYaw, wingCol, [1, 0]);
+      addBox(verts, brCx, brTopY - 0.14, brCz, buLen + 1.5, 0.52, bvLen + 0.92, brYaw, trimCol, [1, 0]);
+      addBox(verts, brCx, brTopY + 0.36, brCz, buLen + 1.1, 0.55, bvLen + 0.35, brYaw, parapetCol, [0, 0]);
+      addBox(verts, brCx, brTopY + 0.88, brCz, buLen - 0.4, 0.36, bvLen - 0.6, brYaw, [0.22, 0.26, 0.30], [0, 0]);
+
+      // 连桥前后两面 1:1 复刻特写立面
+      for (const sideV of [-1, 1]) {
+        const faceD = bvLen * 0.5;
+        const fx = brCx + bvx * (sideV * faceD), fz = brCz + bvz * (sideV * faceD);
+        const outX = bvx * sideV, outZ = bvz * sideV;
+        const putF = (uOff, y0, wU, hY, dOut, colB, prB) => {
+          addBox(verts, fx + bux * uOff + outX * (dOut * 0.5 - 0.22), y0, fz + buz * uOff + outZ * (dOut * 0.5 - 0.22), wU, hY, dOut, brYaw, colB, prB || [1, 0]);
+        };
+
+        // A. 正中宏伟通高深蓝灰落地大玻璃幕墙（宽 7.8m x 高 6.85m）+ 内部精细 4x6 网格 + 标志性顶部半圆拱券钢架！
+        const gW = 7.8, gH = 6.85, gY0 = brBotY + 0.55;
+        putF(0, gY0, gW, gH, 0.22, glassBlue, [8, 0]);
+        // 5 根竖向细钢梃 + 2 道粗层间水平横梁 + 4 道细横梃
+        for (let gi = -2; gi <= 2; gi++) {
+          putF(gi * (gW * 0.24), gY0, 0.12, gH, 0.30, mullCol, [0, 0]);
+        }
+        for (const hy of [1.9, 4.35]) {
+          putF(0, gY0 + hy, gW + 0.1, 0.26, 0.34, [0.36, 0.44, 0.50], [0, 0]);
+        }
+        for (const hy of [0.95, 3.1, 5.55]) {
+          putF(0, gY0 + hy, gW, 0.10, 0.28, mullCol, [0, 0]);
+        }
+        // 照片最核心特征：大玻璃上半部优雅半圆形拱券钢架（12 段圆弧精确拟合！）
+        const archR = 3.25, archCY = gY0 + 3.55;
+        for (let ai = 0; ai < 12; ai++) {
+          const a0 = (ai / 12) * Math.PI, a1 = ((ai + 1) / 12) * Math.PI;
+          const am = (a0 + a1) * 0.5;
+          const au = Math.cos(am) * archR;
+          const ay = archCY + Math.sin(am) * archR;
+          putF(au, ay, 0.62, 0.24, 0.36, mullCol, [0, 0]);
+        }
+
+        // B. 中段左右对称厚重石材柱廊（紧贴大玻璃的 2.45m 超宽主墩柱 + 外侧 3 根 1.55m 宽柱夹 0.55m 深暗窄缝！）
+        for (const sU of [-1, 1]) {
+          putF(sU * 5.20, brBotY + 0.50, 2.45, 6.85, 0.68, wingCol, [1, 0]); // 紧贴大玻璃的宽厚主墩柱
+          for (let k = 0; k < 3; k++) {
+            const uPos = sU * (7.95 + k * 2.15);
+            putF(uPos, brBotY + 0.50, 1.55, 6.85, 0.62, wingCol, [1, 0]);
+          }
+          // 最外端封边实心墙柱
+          putF(sU * (buLen * 0.5 - 0.8), brBotY + 0.50, 2.2, 6.85, 0.66, wingCol, [1, 0]);
+        }
+
+        // C. 顶层 5F 阁楼层全排宽厚石材短柱夹深暗窄缝（与下层完美对齐：中央 4 短柱 + 左右宽主柱 + 外侧 3 短柱！）
+        const attY0 = midTopY + 0.52, attH = 2.42;
+        for (const cu of [-2.85, -0.95, 0.95, 2.85]) {
+          putF(cu, attY0, 1.38, attH, 0.60, wingCol, [1, 0]);
+        }
+        for (const sU of [-1, 1]) {
+          putF(sU * 5.20, attY0, 2.45, attH, 0.66, wingCol, [1, 0]);
+          for (let k = 0; k < 3; k++) {
+            putF(sU * (7.95 + k * 2.15), attY0, 1.55, attH, 0.60, wingCol, [1, 0]);
+          }
+          putF(sU * (buLen * 0.5 - 0.8), attY0, 2.2, attH, 0.64, wingCol, [1, 0]);
+        }
+
+        // 夜景金色檐口灯带
+        addBox(verts, fx + outX * 0.56, brTopY + 0.14, fz + outZ * 0.56, buLen + 0.8, 0.14, 0.14, brYaw, goldLed, [7, 1.35]);
+      }
+      // 连桥底板天花 + 隧道暖白照明灯带 + 两侧支撑方柱
+      addBox(verts, brCx, brBotY - 0.26, brCz, buLen + 1.0, 0.28, bvLen + 0.2, brYaw, [0.78, 0.78, 0.76], [0, 0]);
+      for (const lv of [-9.5, 0, 9.5]) {
+        const lx = brCx + bvx * lv, lz = brCz + bvz * lv;
+        addBox(verts, lx, brBotY - 0.34, lz, 6.5, 0.10, 0.42, brYaw, [1.0, 0.96, 0.86], [5, 1.45]);
+      }
+      for (const sideU of [-12.5, 12.5]) {
+        for (const lv of [-13.0, -4.5, 4.5, 13.0]) {
+          const px = brCx + bux * sideU + bvx * lv;
+          const pz = brCz + buz * sideU + bvz * lv;
+          addBox(verts, px, botBuried, pz, 1.05, brBotY - botBuried, 1.05, brYaw, [0.84, 0.81, 0.76], [0, 0]);
+        }
+      }
+      continue;
+    }
+
     let acc = 0;
     const parapetH = floors >= 2 ? 1.05 : 0.45;
     let placedVSign = false;
@@ -1257,6 +1538,7 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
         if (i === 3) {
           const dDormX = a[0] + (c[0] - a[0]) * 0.65, dDormZ = a[1] + (c[1] - a[1]) * 0.65;
           addSideDormGate(dDormX, baseY, dDormZ, nx, nz, edgeYaw, true);
+          dormDoorPortals.push({ buildingName: '三岭1栋', floors: 6, x: dDormX, z: dDormZ, nx, nz });
           const dCanX = a[0] + (c[0] - a[0]) * 0.26, dCanZ = a[1] + (c[1] - a[1]) * 0.26;
           addBuildingDoor(dCanX, baseY, dCanZ, nx, nz, edgeYaw, { w: 4.0, h: 3.1, canopyD: 1.9, trimCol: [0.80, 0.16, 0.16], noSteps: true });
           doorsPlaced += 2;
@@ -1269,6 +1551,7 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
         // 三岭宿舍 2、3、4 栋：标志性「侧着的大门」统一建在朝向三岭主路的西侧短边(i===3)，2/3栋由连接桥直通马路！
         if (i === 3) {
           addSideDormGate(midX, baseY, midZ, nx, nz, edgeYaw, b.name === '三岭3-2栋' || b.name === '三岭3-3栋');
+          dormDoorPortals.push({ buildingName: b.name, floors: b.floors || 6, x: midX, z: midZ, nx, nz });
           doorsPlaced++;
         }
       } else if (!isJimeiPortal && info.cat === 'canteen') {
@@ -1299,6 +1582,7 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
         if (silingDoorEdge[b.name] !== undefined) {
           if (i === silingDoorEdge[b.name]) {
             addBuildingDoor(midX, baseY, midZ, nx, nz, edgeYaw, { w: 4.2, h: 3.05, canopyD: 2.1, trimCol: [0.22, 0.44, 0.68], connectRoad: true });
+            dormDoorPortals.push({ buildingName: b.name, floors: b.floors || 6, x: midX, z: midZ, nx, nz });
             doorsPlaced++;
           }
         } else if (i === bestEdgeIdx && segLen >= 12) {
@@ -1307,6 +1591,7 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
           for (const tD of ts) {
             const dx = a[0] + (c[0] - a[0]) * tD, dz = a[1] + (c[1] - a[1]) * tD;
             addBuildingDoor(dx, baseY, dz, nx, nz, edgeYaw, { w: 3.2, h: 2.85, canopyD: 1.7, trimCol: [0.22, 0.44, 0.68], connectRoad: true });
+            dormDoorPortals.push({ buildingName: b.name, floors: b.floors || (b.name.startsWith('一岭') ? 9 : 6), x: dx, z: dz, nx, nz });
             doorsPlaced++;
           }
         } else if (i === secondEdgeIdx && segLen >= 28 && doorsPlaced < 2) {
@@ -1956,6 +2241,10 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
     // 5a. 与跑道完全齐平的红绿大篮球场（lx=46.5..73.5，零高墙遮挡，带深埋石砌实心台基彻底告别底脚悬空！）
     const bA = toW(46.5, -51), bB = toW(73.5, -51), bC = toW(73.5, 51), bD = toW(46.5, 51);
     const bCtr = toW(60.0, 0);
+    // 严格锁定篮球场及观赛大台阶下方地形天花板，彻底根治草坡三角穿出红绿球场与篮架底脚！
+    if (terrain.carveBuildingPad) {
+      terrain.carveBuildingPad([bA, bB, bC, bD], courtY - 0.20, { innerR: 11.5, outerR: 20.0 });
+    }
     const subBaseY = Math.min(
       courtY - 3.2,
       H(...bA), H(...bB), H(...bC), H(...bD),
@@ -2035,8 +2324,20 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
       const [ex, ez] = toW(77.0, endZ);
       addBox(verts, ex, subBaseY, ez, 7.6, (upperY + 0.22) - subBaseY, 0.65, yaw, plinthCol, [6, 0]);
     }
-    // 注册观赛大台阶为平滑可行走坡道（可随时走上走下观赛！）
+    // 注册观赛大台阶为平滑可行走坡道（可随时走上走下观赛！并注册全部可坐观赛台阶座位）
     addWalkRamp(...toW(73.5, 0), courtY + 0.04, ...toW(80.5, 0), upperY + 0.04, 51.0);
+    const bleachFaceYaw = Math.atan2(-dirX[0], dirX[1]);
+    for (let i = 0; i < N_BLEACH; i++) {
+      const sxL = 73.5 + ((i + 0.5) / N_BLEACH) * 7.0;
+      const stepH = courtY + ((i + 1) / N_BLEACH) * (upperY - courtY);
+      for (let szL = -46; szL <= 46; szL += 4.0) {
+        const [bx, bz] = toW(sxL, szL);
+        outdoorSeats.push({
+          x: bx, y: stepH - 0.42, z: bz, yaw: bleachFaceYaw,
+          label: '篮球场观赛大台阶 第' + (i + 1) + '级'
+        });
+      }
+    }
 
     // 5c. 3m 高台观景小道（lx=80.5..84.8，北段平直 lz=-56..+46，南端 lz=+46..+57.5 做平滑缓坡直落门口白色水泥马路 [57,15]，步行/电驴顺滑上下！）
     const pA = toW(80.5, -56), pB = toW(84.8, -56), pC = toW(84.8, 46), pD = toW(80.5, 46);
@@ -2091,6 +2392,14 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
     // 5d. 高台观景小道后方的露天羽毛球场集群（lx=85.2..96.4，6片标准绿塑胶球场+球网+东侧高围网+深埋实心台基）
     const bmA = toW(85.0, -46), bmB = toW(96.6, -46), bmC = toW(96.6, 46), bmD = toW(85.0, 46);
     const bmCtr = toW(90.8, 0);
+    // 锁定高台观景小道与羽毛球场底部地形天花板，防止后建的图书馆后路/地形三角形反抬穿出球场，并禁止草簇侵入
+    if (terrain.carveBuildingPad) {
+      terrain.carveBuildingPad([bmA, bmB, bmC, bmD], upperY - 0.12, { innerR: 11.5, outerR: 22.0 });
+      terrain.carveBuildingPad([pA, pB, pC, pD], upperY - 0.12, { innerR: 10.5, outerR: 20.0 });
+    }
+    addNoFoliageBox(bCtr[0], bCtr[1], 32.0, 106.0, yaw);
+    addNoFoliageBox(pCtr[0], pCtr[1], 8.5, 108.0, yaw);
+    addNoFoliageBox(bmCtr[0], bmCtr[1], 16.5, 97.0, yaw);
     for (let s = 0; s < 4; s++) {
       const szL = -46 + (s + 0.5) * (92 / 4);
       const [fx, fz] = toW(90.8, szL);
@@ -2135,9 +2444,10 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
   })();
 
   /* ---------------- 3D 石板广场 + 石砌花坛 + 灌木绿篱 + 草坪灯 + 长椅 + 吉海景石 + 宣传栏 ---------------- */
-  function inAnyBuilding(x, z, pad) {
+  function inAnyBuilding(x, z, pad, skipOpen) {
     const p = pad || 0;
     for (const b of colliders) {
+      if (skipOpen && b.noBlock) continue;
       if (x < b.minx - p || x > b.maxx + p || z < b.minz - p || z > b.maxz + p) continue;
       if (inPoly(x, z, b.ring)) return b.name;
       if (p > 0 && distToPoly(x, z, b.ring) < p) return b.name;
@@ -2413,7 +2723,7 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
   addWalkRamp(...axPt(25.2, 0), libCourtY + 0.05, ...axPt(36.2, 0), libMidWalkY + 0.05, 16.5);
   addWalkDeck(...axPt(39.0, 0), 35, 6.2, AX_YAW, libMidWalkY + 0.04);
   addWalkRamp(...axPt(41.8, 0), libMidWalkY + 0.05, ...axPt(49.2, 0), libRoadY + 0.05, 22.0);
-  addWalkDeck(...axPt(54, 0), 54, 12, AX_YAW, libRoadY);
+  // （d=54 为带真实坡度的横向沥青马路，直接沿路面 addWalkRamp 行走，不再铺设水平定高 WalkDeck 以免下坡段人物浮空！）
   addWalkRamp(...axPt(60.0, 0), libRoadY + 0.05, ...axPt(100.5, 0), midPlazaY + 0.05, 17.0);
   addWalkDeck(...axPt(125.0, 0), 68, 51, AX_YAW, midPlazaY);
 
@@ -2544,11 +2854,7 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
         addShrubCluster(tx, ty + trunkH + 1.05, tz, 1.15, [0.16, 0.40, 0.14], [0.25, 0.54, 0.18]);
       }
     }
-    // 图书馆楼梯正下方斑马线（d=54，严格水平贴平路面！）
-    for (let zLat = -11; zLat <= 11; zLat += 1.55) {
-      const [zx, zz] = axPt(54, zLat);
-      addBox(verts, zx, libRoadY + 0.03, zz, 0.65, 0.04, 4.4, AX_YAW, [0.96, 0.96, 0.94], [0, 0]);
-    }
+    // （图书馆楼梯正下方斑马线 d=54 已移至全校马路定稿后的 buildFinalizedAxisRoadsAndStairs 中四角贴路铺设，彻底杜绝浮空！）
 
     // 4b. 中轴主双道陡峭发光大台阶 + 中间绿植梯田花带（d=60.5..100.5，更高更陡，底部严丝合缝落在中层石板广场 midPlazaY 上！）
     const N_UP = 32;
@@ -3199,10 +3505,28 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
       nodes[i].y = nodes[i - 1].y * 0.25 + nodes[i].y * 0.5 + nodes[i + 1].y * 0.25;
     }
 
-    const wallH = 2.90, capH = 0.14;
+    // 1:1 复刻 2026 官方《吉美楼墙绘方案》四大主题真实落位：
+    // - 路侧弯道至东翼段（01 自然美 H=2.0->3.0m + 02 数学美 H=3.0->2.0m）
+    // - 吉美东翼高台地前缘挡墙（03 应用美 H=4.8->3.0->2.9m）
+    // - 吉美西翼台地前缘挡墙（04 技术美 H=0.7->3.4->3.0m）
+    // - 穿楼隧道口两翼内侧三角挡墙（快乐学习 / 健康成长）
+    const nodeHeights = [2.10, 2.55, 3.00, 2.95, 2.75, 2.50, 2.28, 2.12, 2.00];
+    const panelThemes = [
+      { slot: 'mural_01_ziran',  u0: 0.00, u1: 0.25 },
+      { slot: 'mural_01_ziran',  u0: 0.25, u1: 0.50 },
+      { slot: 'mural_01_ziran',  u0: 0.50, u1: 0.75 },
+      { slot: 'mural_01_ziran',  u0: 0.75, u1: 1.00 },
+      { slot: 'mural_02_shuxue', u0: 0.00, u1: 0.25 },
+      { slot: 'mural_02_shuxue', u0: 0.25, u1: 0.50 },
+      { slot: 'mural_02_shuxue', u0: 0.50, u1: 0.75 },
+      { slot: 'mural_02_shuxue', u0: 0.75, u1: 1.00 }
+    ];
+    const capH = 0.14;
     let uAcc = 0;
     for (let i = 0; i < nodes.length - 1; i++) {
       const A = nodes[i], B = nodes[i + 1];
+      const hA = nodeHeights[i] || 2.90;
+      const hB = nodeHeights[i + 1] || 2.90;
       const dx = B.wallF[0] - A.wallF[0], dz = B.wallF[1] - A.wallF[1];
       const segL = Math.hypot(dx, dz) || 1;
       const rx = -dz / segL, rz = dx / segL; // 指向山坡
@@ -3229,52 +3553,53 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
         1.85, false
       );
 
-      // 2) 顺坡无缝 2.90m 高彩绘挡土文化墙体（正面/背面/天蓝压顶全斜接零断层！）
+      // 2) 顺坡变高梯形彩绘挡土文化墙体（严格还原方案标高起伏，正面/背面/天蓝压顶全斜接零断层！）
       const botA = Math.min(A.y - 2.2, H(A.wallF[0], A.wallF[1]) - 1.6);
       const botB = Math.min(B.y - 2.2, H(B.wallF[0], B.wallF[1]) - 1.6);
       // 墙正面底板
       quad(verts,
         [B.wallF[0], botB, B.wallF[1]], [A.wallF[0], botA, A.wallF[1]],
-        [A.wallF[0], A.y + wallH, A.wallF[1]], [B.wallF[0], B.y + wallH, B.wallF[1]],
+        [A.wallF[0], A.y + hA, A.wallF[1]], [B.wallF[0], B.y + hB, B.wallF[1]],
         [fnx, 0, fnz], wallBodyCol, [0, 0]
       );
       // 墙背面实体挡土面
       quad(verts,
         [A.wallB[0], botA, A.wallB[1]], [B.wallB[0], botB, B.wallB[1]],
-        [B.wallB[0], B.y + wallH, B.wallB[1]], [A.wallB[0], A.y + wallH, A.wallB[1]],
+        [B.wallB[0], B.y + hB, B.wallB[1]], [A.wallB[0], A.y + hA, A.wallB[1]],
         [rx, 0, rz], wallBodyCol, [0, 0]
       );
       // 天蓝顺坡压顶线脚（正面 + 顶面 + 背面）
       quad(verts,
-        [B.wallF[0], B.y + wallH, B.wallF[1]], [A.wallF[0], A.y + wallH, A.wallF[1]],
-        [A.wallF[0], A.y + wallH + capH, A.wallF[1]], [B.wallF[0], B.y + wallH + capH, B.wallF[1]],
+        [B.wallF[0], B.y + hB, B.wallF[1]], [A.wallF[0], A.y + hA, A.wallF[1]],
+        [A.wallF[0], A.y + hA + capH, A.wallF[1]], [B.wallF[0], B.y + hB + capH, B.wallF[1]],
         [fnx, 0, fnz], wallTopCol, [0, 0]
       );
       quad(verts,
-        [A.wallF[0], A.y + wallH + capH, A.wallF[1]], [A.wallB[0], A.y + wallH + capH, A.wallB[1]],
-        [B.wallB[0], B.y + wallH + capH, B.wallB[1]], [B.wallF[0], B.y + wallH + capH, B.wallF[1]],
+        [A.wallF[0], A.y + hA + capH, A.wallF[1]], [A.wallB[0], A.y + hA + capH, A.wallB[1]],
+        [B.wallB[0], B.y + hB + capH, B.wallB[1]], [B.wallF[0], B.y + hB + capH, B.wallF[1]],
         [0, 1, 0], wallTopCol, [0, 0]
       );
       quad(verts,
-        [A.wallB[0], A.y + wallH, A.wallB[1]], [B.wallB[0], B.y + wallH, B.wallB[1]],
-        [B.wallB[0], B.y + wallH + capH, B.wallB[1]], [A.wallB[0], A.y + wallH + capH, A.wallB[1]],
+        [A.wallB[0], A.y + hA, A.wallB[1]], [B.wallB[0], B.y + hB, B.wallB[1]],
+        [B.wallB[0], B.y + hB + capH, B.wallB[1]], [A.wallB[0], A.y + hA + capH, A.wallB[1]],
         [rx, 0, rz], wallTopCol, [0, 0]
       );
 
-      // 3) 顺坡无缝高精科学艺术彩绘画面（π/3.14159/维特鲁威人/DNA 双螺旋 + 科技艺术涂鸦交替！）
-      if (signage && signage.addSlopedSignQuad) {
-        const slotId = (i % 2 === 0) ? 'mural_jimei_a' : 'mural_jimei_b';
-        signage.addSlopedSignQuad(
-          A.muralF[0], A.y, A.muralF[1],
-          B.muralF[0], B.y, B.muralF[1],
-          wallH, fnx, fnz, slotId, 0.16
+      // 3) 2026 官方《吉美楼墙绘方案》四大主题连续长卷（自然美 / 数学美 / 应用美 / 技术美）
+      const th = panelThemes[i] || panelThemes[0];
+      if (signage && signage.addTrapezoidSignQuad) {
+        signage.addTrapezoidSignQuad(
+          A.muralF[0], A.y, A.muralF[1], hA,
+          B.muralF[0], B.y, B.muralF[1], hB,
+          fnx, fnz, th.slot, 0.16, th.u0, th.u1
         );
       }
 
       // 4) 墙后山坡绿植灌木探出墙头 + 路缘涂白树干行道树（避让摆渡车站牌位置）
       const mY = (A.y + B.y) * 0.5;
+      const mH = (hA + hB) * 0.5;
       const shX = (A.shrub[0] + B.shrub[0]) * 0.5, shZ = (A.shrub[1] + B.shrub[1]) * 0.5;
-      addShrubCluster(shX, mY + wallH + 0.12, shZ, 1.38, [0.14, 0.38, 0.13], [0.24, 0.52, 0.18]);
+      addShrubCluster(shX, mY + mH + 0.12, shZ, 1.38, [0.14, 0.38, 0.13], [0.24, 0.52, 0.18]);
       const trX = (A.tree[0] + B.tree[0]) * 0.5, trZ = (A.tree[1] + B.tree[1]) * 0.5;
       if (Math.hypot(trX - (-336), trZ - (-102.2)) > 2.6) {
         addBox(verts, trX, mY + 0.01, trZ, 0.92, 0.06, 0.92, yaw, [0.26, 0.44, 0.18], [0, 0]);
@@ -3290,18 +3615,52 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
     }
     // 文化墙首尾两端实体封口（法线严格对齐首尾节点切向，消除侧光受光断裂）
     const N0 = nodes[0], N1 = nodes[nodes.length - 1];
+    const h0 = nodeHeights[0], hEnd = nodeHeights[nodeHeights.length - 1];
     const t0x = nodes[1].wallF[0] - N0.wallF[0], t0z = nodes[1].wallF[1] - N0.wallF[1], l0 = Math.hypot(t0x, t0z) || 1;
     const t1x = N1.wallF[0] - nodes[nodes.length - 2].wallF[0], t1z = N1.wallF[1] - nodes[nodes.length - 2].wallF[1], l1 = Math.hypot(t1x, t1z) || 1;
     quad(verts,
       [N0.wallF[0], N0.y - 2.0, N0.wallF[1]], [N0.wallB[0], N0.y - 2.0, N0.wallB[1]],
-      [N0.wallB[0], N0.y + wallH + capH, N0.wallB[1]], [N0.wallF[0], N0.y + wallH + capH, N0.wallF[1]],
+      [N0.wallB[0], N0.y + h0 + capH, N0.wallB[1]], [N0.wallF[0], N0.y + h0 + capH, N0.wallF[1]],
       [-t0x / l0, 0, -t0z / l0], wallBodyCol, [0, 0]
     );
     quad(verts,
       [N1.wallB[0], N1.y - 2.0, N1.wallB[1]], [N1.wallF[0], N1.y - 2.0, N1.wallF[1]],
-      [N1.wallF[0], N1.y + wallH + capH, N1.wallF[1]], [N1.wallB[0], N1.y + wallH + capH, N1.wallB[1]],
+      [N1.wallF[0], N1.y + hEnd + capH, N1.wallF[1]], [N1.wallB[0], N1.y + hEnd + capH, N1.wallB[1]],
       [t1x / l1, 0, t1z / l1], wallBodyCol, [0, 0]
     );
+
+    // 5) 紧贴吉美东翼前缘台地（03 应用美 H=4.8->2.9m）、西翼前缘台地（04 技术美 H=0.7->3.4->3.0m）与隧道口三角墙（快乐学习 / 健康成长）
+    function addPodiumMuralWall(x0, z0, hL, x1, z1, hR, slotId, u0, u1) {
+      const y0 = Math.min(H(x0, z0), roadHeightAt(x0, z0)) - 0.05;
+      const y1 = Math.min(H(x1, z1), roadHeightAt(x1, z1)) - 0.05;
+      const dx = x1 - x0, dz = z1 - z0;
+      const L = Math.hypot(dx, dz) || 1;
+      const tx = dx / L, tz = dz / L;
+      const fnx = -tz, fnz = tx; // 面向西北主路来车方向
+      const bx = -fnx * 0.58, bz = -fnz * 0.58;
+      const bot = Math.min(y0, y1) - 2.2;
+      quad(verts, [x1, bot, z1], [x0, bot, z0], [x0, y0 + hL, z0], [x1, y1 + hR, z1], [fnx, 0, fnz], wallBodyCol, [0, 0]);
+      quad(verts, [x0 + bx, bot, z0 + bz], [x1 + bx, bot, z1 + bz], [x1 + bx, y1 + hR, z1 + bz], [x0 + bx, y0 + hL, z0 + bz], [-fnx, 0, -fnz], wallBodyCol, [0, 0]);
+      quad(verts, [x0, y0 + hL, z0], [x0 + bx, y0 + hL, z0 + bz], [x1 + bx, y1 + hR, z1 + bz], [x1, y1 + hR, z1], [0, 1, 0], wallTopCol, [0, 0]);
+      quad(verts, [x0, bot, z0], [x0 + bx, bot, z0 + bz], [x0 + bx, y0 + hL, z0 + bz], [x0, y0 + hL, z0], [-tx, 0, -tz], wallBodyCol, [0, 0]);
+      quad(verts, [x1 + bx, bot, z1 + bz], [x1, bot, z1], [x1, y1 + hR, z1], [x1 + bx, y1 + hR, z1 + bz], [tx, 0, tz], wallBodyCol, [0, 0]);
+      if (signage && signage.addTrapezoidSignQuad) {
+        signage.addTrapezoidSignQuad(
+          x0 + fnx * 0.06, y0, z0 + fnz * 0.06, hL,
+          x1 + fnx * 0.06, y1, z1 + fnz * 0.06, hR,
+          fnx, fnz, slotId, 0.16, u0 !== undefined ? u0 : 0.0, u1 !== undefined ? u1 : 1.0
+        );
+      }
+      addSolidBoxCollider((x0 + x1) * 0.5 + bx * 0.5, (z0 + z1) * 0.5 + bz * 0.5, L, 0.65, Math.atan2(dz, dx), '吉美台地彩绘挡墙');
+    }
+    // 03 应用美：紧贴吉美东翼高台前缘（ring[7] -> ring[8] 外移 2.7m，完全贴合台地边且绝不占路！）
+    addPodiumMuralWall(-328.0, -83.4, 4.60, -361.2, -64.5, 2.95, 'mural_03_yingyong', 0.0, 1.0);
+    // 04 技术美：紧贴吉美西翼台地前缘（ring[11] -> ring[0] 外移 2.7m，分两段实现 0.9->3.4->3.0m 折线起伏！）
+    addPodiumMuralWall(-392.2, -48.5, 1.15, -408.8, -39.1, 3.40, 'mural_04_jishu', 0.0, 0.45);
+    addPodiumMuralWall(-408.8, -39.1, 3.40, -429.2, -27.4, 3.00, 'mural_04_jishu', 0.45, 1.0);
+    // 隧道口左右两翼内侧台地斜坡三角墙（左：快乐学习；右：健康成长，完全让开中央隧道车行道！）
+    addPodiumMuralWall(-352.6, -47.8, 0.85, -361.2, -62.8, 2.90, 'mural_tri_left', 0.0, 1.0);
+    addPodiumMuralWall(-392.0, -47.0, 2.74, -382.8, -31.2, 0.75, 'mural_tri_right', 0.0, 1.0);
   })();
 
   // 吉美西侧沿卫星图白色长虚影铺设的西山 U 形白色水泥路（起于吉美西角路口 -444,-18，绕西山汇入环山红道！）
@@ -3449,6 +3808,10 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
     const topY = maxY + 0.36;
     const botY = minY - 2.6;
     // 1. 实心石砌台基扎根山坡底层至场地顶面（彻底杜绝单边浮空或草坡吃进球场！）
+    if (terrain.carveBuildingPad) {
+      terrain.carveBuildingPad([pA, pB, pC, pD], topY - 0.10, { innerR: 10.5, outerR: 20.0 });
+    }
+    addNoFoliageBox(cx, cz, totalW + 4.0, totalD + 4.0, yaw);
     addBox(verts, cx, botY, cz, totalW + 1.4, (topY - botY) - 0.02, totalD + 1.4, yaw, [0.66, 0.63, 0.58], [6, 0]);
     addWalkDeck(cx, cz, totalW + 1.0, totalD + 1.0, yaw, topY + 0.04);
     const apron = [0.74, 0.64, 0.52];
@@ -3502,7 +3865,7 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
 
   /* ---------------- 航拍实景补全：吉芯/吉思三联蓝绿球场 + 绿树环岛 + 3D停车场停放车辆 +
      吉美心形双弧棕榈迎宾环道与二号校门 + 环山红色健身步道 + 一岭生态水塘 ---------------- */
-  // 1. 吉芯(6号实验楼) 与 吉思(7号教学楼) 之间三联蓝绿塑胶球场（已配合平场台地压平至贴地平整，绝不再起高台挡墙！）
+  // 1. 吉芯(6号实验楼) 与 吉思(7号教学楼) 之间三联蓝绿塑胶排球场（已配合平场台地压平至贴地平整，绝不再起高台挡墙！）
   (function buildJixinBlueCourts() {
     const cx = -127, cz = 43, yaw = 0.485;
     const ca = Math.cos(yaw), sa = Math.sin(yaw);
@@ -3516,24 +3879,45 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
     if (terrain.carveBuildingPad) {
       terrain.carveBuildingPad([pA, pB, pC, pD], topY, { innerR: 11.5, outerR: 22.0, supportBase: true });
     }
+    addNoFoliageBox(cx, cz, padW + 5.0, padD + 5.0, yaw);
     addBox(verts, cx, minY - 1.4, cz, padW + 0.8, (topY - (minY - 1.4)) - 0.02, padD + 0.8, yaw, [0.74, 0.73, 0.70], [0, 0]);
     addWalkDeck(cx, cz, padW + 0.8, padD + 0.8, yaw, topY + 0.04);
     quad(verts, [pA[0], topY, pA[1]], [pD[0], topY, pD[1]], [pC[0], topY, pC[1]], [pB[0], topY, pB[1]], [0, 1, 0], [0.16, 0.72, 0.68], [0, 0]);
     const white = [0.96, 0.96, 0.96];
+    const postCol = [0.16, 0.44, 0.78];
+    const netCol = [0.24, 0.28, 0.30];
+    const antCol = [0.92, 0.22, 0.18];
     for (let k = -1; k <= 1; k++) {
       const ox = k * 14.4;
-      const cw = 12.2, cd = 14.0;
+      const cw = 9.0, cd = 15.6;
       const c0 = toW(ox - cw * 0.5, -cd * 0.5), c1 = toW(ox + cw * 0.5, -cd * 0.5);
       const c2 = toW(ox + cw * 0.5, cd * 0.5), c3 = toW(ox - cw * 0.5, cd * 0.5);
       const cy = topY + 0.03;
       quad(verts, [c0[0], cy, c0[1]], [c3[0], cy, c3[1]], [c2[0], cy, c2[1]], [c1[0], cy, c1[1]], [0, 1, 0], [0.14, 0.44, 0.84], [0, 0]);
+      // 排球场白色边线、端线、中线与三米进攻线
+      const lineV = (lx, lz, lw, ld) => {
+        const [wx, wz] = toW(ox + lx, lz);
+        addBox(verts, wx, cy + 0.02, wz, lw, 0.02, ld, yaw, white, [0, 0]);
+      };
+      lineV(0, -cd * 0.5, cw, 0.10);
+      lineV(0, cd * 0.5, cw, 0.10);
+      lineV(-cw * 0.5, 0, 0.10, cd);
+      lineV(cw * 0.5, 0, 0.10, cd);
+      lineV(0, 0, cw, 0.10);
+      lineV(0, -2.8, cw, 0.08);
+      lineV(0, 2.8, cw, 0.08);
+      // 标准排球网柱（2.48m）+ 白沿高网 + 两侧红白标志杆
+      for (const sx of [-cw * 0.5 - 0.55, cw * 0.5 + 0.55]) {
+        const [px, pz] = toW(ox + sx, 0);
+        addBox(verts, px, cy, pz, 0.12, 2.48, 0.12, yaw, postCol, [0, 0]);
+      }
       const [mx, mz] = toW(ox, 0);
-      addBox(verts, mx, cy + 0.02, mz, cw, 0.02, 0.12, yaw, white, [0, 0]);
-      addBox(verts, mx, cy + 0.02, mz, 0.12, 0.02, cd, yaw, white, [0, 0]);
-      for (const ez of [-cd * 0.48, cd * 0.48]) {
-        const [hx, hz] = toW(ox, ez);
-        addBox(verts, hx, cy, hz, 0.18, 3.1, 0.18, yaw, [0.18, 0.30, 0.52], [0, 0]);
-        addBox(verts, hx, cy + 2.65, hz, 1.5, 0.9, 0.10, yaw, white, [0, 0]);
+      addBox(verts, mx, cy + 2.34, mz, cw + 1.0, 0.10, 0.05, yaw, white, [0, 0]);
+      addBox(verts, mx, cy + 1.48, mz, cw + 0.9, 0.86, 0.03, yaw, netCol, [0, 0]);
+      addBox(verts, mx, cy + 1.42, mz, cw + 0.9, 0.06, 0.04, yaw, white, [0, 0]);
+      for (const sx of [-cw * 0.5, cw * 0.5]) {
+        const [ax, az] = toW(ox + sx, 0);
+        addBox(verts, ax, cy + 2.34, az, 0.04, 0.72, 0.04, yaw, antCol, [0, 0]);
       }
     }
   })();
@@ -5370,11 +5754,25 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
     }
     addWalkRamp(...axPt(dLo0, 0), midPlazaY + 0.04, ...axPt(dLo1, 0), roadY_SE + 0.04, 16.8);
 
-    // 迎宾大道横向沥青马路斑马线（贴平最终路面标高）
-    for (let zLat = -14; zLat <= 14; zLat += 1.6) {
-      const [zx, zz] = axPt(168, zLat);
-      addBox(verts, zx, roadHeightAt(zx, zz) + 0.03, zz, 0.65, 0.03, 4.4, AX_YAW, [0.95, 0.95, 0.93], [0, 0]);
+    // 辅助函数：四角独立采样最终路面标高的严格贴地斑马线条（零浮空、零厚块投影！）
+    function addSlopedZebra(dCenter, latMin, latMax, stepLat) {
+      const halfW = 0.32, halfD = 2.15;
+      for (let zLat = latMin; zLat <= latMax + 0.01; zLat += stepLat) {
+        const p0 = axPt(dCenter - halfD, zLat - halfW);
+        const p1 = axPt(dCenter - halfD, zLat + halfW);
+        const p2 = axPt(dCenter + halfD, zLat + halfW);
+        const p3 = axPt(dCenter + halfD, zLat - halfW);
+        const y0 = roadHeightAt(p0[0], p0[1]) + 0.024;
+        const y1 = roadHeightAt(p1[0], p1[1]) + 0.024;
+        const y2 = roadHeightAt(p2[0], p2[1]) + 0.024;
+        const y3 = roadHeightAt(p3[0], p3[1]) + 0.024;
+        quad(verts, [p0[0], y0, p0[1]], [p3[0], y3, p3[1]], [p2[0], y2, p2[1]], [p1[0], y1, p1[1]], [0, 1, 0], [0.95, 0.95, 0.93], [0, 0]);
+      }
     }
+    // 1) 图书馆楼梯正下方斑马线（d=54，四角顺坡紧贴最终沥青路面！）
+    addSlopedZebra(54, -11.0, 11.0, 1.55);
+    // 2) 迎宾大道横向沥青马路斑马线（d=168，四角顺坡紧贴最终沥青路面！）
+    addSlopedZebra(168, -14.0, 14.0, 1.60);
 
     // 2) 西北侧迎宾大道石板广场（d=202.5..264，配深埋实心毛石大地基盒体托底，与一号新校门内外绝对水平对齐，彻底杜绝任何角度浮空纸片！）
     const welcomeFlatY = Math.max(H(...axPt(260, 0)) + 0.30, roadHeightAt(...axPt(274, 0)) - 0.005);
@@ -7977,7 +8375,19 @@ window.XSH.buildWorld = function (scene, terrain, signage) {
   }
 
   return {
-    STRIDE, verts, grassVerts, aoVerts, lightVerts, colliders, solidColliders, campusBoundary, allRoads, landmarks, bikes, buses, shuttleStops, shuttlePathPts, cats, lampPositions, treeCounts, bauhiniaSpots,
+    STRIDE, verts, grassVerts, aoVerts, lightVerts, colliders, solidColliders, campusBoundary, allRoads, landmarks, bikes, buses, shuttleStops, shuttlePathPts, cats, lampPositions, treeCounts, bauhiniaSpots, outdoorSeats, dormDoorPortals,
+    findNearestOutdoorSeat(x, y, z, maxR) {
+      let best = null, bestD2 = (maxR || 2.4) * (maxR || 2.4);
+      for (let i = 0; i < outdoorSeats.length; i++) {
+        const s = outdoorSeats[i];
+        const dy = Math.abs(s.y - y);
+        if (dy > 1.8) continue;
+        const dx = s.x - x, dz = s.z - z;
+        const d2 = dx * dx + dz * dz + dy * dy * 0.6;
+        if (d2 < bestD2) { bestD2 = d2; best = s; }
+      }
+      return best;
+    },
     spawn: { x: spawnX, z: spawnZ, yaw: spawnYaw, pitch: 0.05 },
     gmd: { x: gmdX, z: gmdZ, frontX: gmdFrontX, frontZ: gmdFrontZ, y: walkHeightAt(gmdFrontX, gmdFrontZ) },
     assamSpot, assamStreamVerts, stadiumInfo, soccerBalls,

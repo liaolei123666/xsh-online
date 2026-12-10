@@ -5,7 +5,7 @@ window.XSH = window.XSH || {};
 
 window.XSH.createSignage = function (gl) {
   const SW = 1024;
-  const SH = 6144;
+  const SH = 7168;
   const cv = document.createElement('canvas');
   cv.width = SW;
   cv.height = SH;
@@ -1908,6 +1908,258 @@ window.XSH.createSignage = function (gl) {
     }
   });
 
+  // 41. 2026 官方《吉美楼墙绘方案》四大主题长卷 + 穿楼隧道口「快乐学习 / 健康成长」三角墙绘（y=6152..7156）
+  // 41a. 01 自然美（广西风雨桥 + 橙日 + 自然美 + 白色礼堂 + ART 艺术字 + 师生群像 + 红瓦拱窗楼 + 梯田绿波）
+  reg('mural_01_ziran', 8, 6152, 1008, 192, (c, x, y, w, h) => {
+    const bg = c.createLinearGradient(x, y, x + w, y + h);
+    bg.addColorStop(0, '#f3f7fb'); bg.addColorStop(0.5, '#dbeeff'); bg.addColorStop(1, '#e8f5e9');
+    c.fillStyle = bg; c.fillRect(x, y, w, h);
+    // 底部柔和绿蓝波浪带
+    c.fillStyle = '#7bd389';
+    c.beginPath(); c.moveTo(x, y + h);
+    c.quadraticCurveTo(x + w * 0.25, y + h - 48, x + w * 0.55, y + h - 22);
+    c.quadraticCurveTo(x + w * 0.80, y + h - 68, x + w, y + h - 18);
+    c.lineTo(x + w, y + h); c.closePath(); c.fill();
+    // 1) 广西风雨桥（侗族三亭连廊木桥）
+    c.fillStyle = '#c8834b';
+    c.fillRect(x + 14, y + h - 46, 150, 26);
+    c.fillStyle = '#8b4e27';
+    for (let k = 0; k < 3; k++) {
+      const px = x + 36 + k * 48;
+      c.fillRect(px - 10, y + h - 82, 20, 38);
+      for (let tier = 0; tier < 3; tier++) {
+        c.beginPath();
+        c.moveTo(px - 22 + tier * 4, y + h - 76 - tier * 14);
+        c.lineTo(px, y + h - 92 - tier * 14);
+        c.lineTo(px + 22 - tier * 4, y + h - 76 - tier * 14);
+        c.closePath(); c.fill();
+      }
+    }
+    // 橙红夕阳与「自然美」艺术字
+    c.fillStyle = '#f97316';
+    c.beginPath(); c.arc(x + 195, y + 66, 26, 0, Math.PI * 2); c.fill();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#1e3a5f'; c.font = 'bold 24px "KaiTi", "Microsoft YaHei", serif';
+    c.fillText('自然美', x + 195, y + 66);
+    // 2) 白色校园地标剪影 + 蓝绸丝带
+    c.fillStyle = '#94c5eb';
+    c.fillRect(x + 245, y + h - 86, 68, 56);
+    c.fillStyle = '#ffffff';
+    c.fillRect(x + 255, y + h - 106, 48, 22);
+    // 3) 多彩「ART」立体字母块
+    const artCols = ['#ef4444', '#f59e0b', '#10b981'];
+    ['A', 'R', 'T'].forEach((ch, idx) => {
+      c.fillStyle = artCols[idx];
+      c.font = '900 62px "Arial Black", sans-serif';
+      c.fillText(ch, x + 392 + idx * 42, y + h - 54);
+    });
+    // 4) 师生艺术共创彩球区
+    c.fillStyle = '#fb923c'; c.beginPath(); c.arc(x + 568, y + 96, 36, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#fde047'; c.beginPath(); c.arc(x + 586, y + 84, 20, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#38bdf8'; c.beginPath(); c.arc(x + 550, y + 108, 18, 0, Math.PI * 2); c.fill();
+    // 5) 红瓦暖黄拱窗教学建筑
+    c.fillStyle = '#e5a976'; c.fillRect(x + 675, y + 54, 134, 102);
+    c.fillStyle = '#c2410c';
+    c.beginPath(); c.moveTo(x + 665, y + 58); c.lineTo(x + 742, y + 20); c.lineTo(x + 819, y + 58); c.closePath(); c.fill();
+    c.fillStyle = '#fef3c7';
+    for (let wi = 0; wi < 5; wi++) c.fillRect(x + 690 + wi * 23, y + 76, 13, 28);
+    // 6) 右端橙红浪花与青翠山坡
+    c.fillStyle = '#fb923c';
+    c.beginPath(); c.moveTo(x + 870, y + h - 22);
+    c.quadraticCurveTo(x + 935, y + 36, x + 995, y + h - 18);
+    c.closePath(); c.fill();
+    c.strokeStyle = '#0ea5e9'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(x + 12, y + h - 8); c.lineTo(x + w - 12, y + h - 8); c.stroke();
+  });
+
+  // 41b. 02 数学美（竖排数学美 + 几何城市 + MATH 彩色字 + DNA/维特鲁威人/红色大π/原子轨 + 机械臂绘画 + 新能源车线框）
+  reg('mural_02_shuxue', 8, 6352, 1008, 192, (c, x, y, w, h) => {
+    const bg = c.createLinearGradient(x, y, x + w, y);
+    bg.addColorStop(0, '#fef3c7'); bg.addColorStop(0.45, '#e0f2fe'); bg.addColorStop(1, '#f1f5f9');
+    c.fillStyle = bg; c.fillRect(x, y, w, h);
+    // 左侧竖排「数学美」
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#1e293b'; c.font = '900 32px "Microsoft YaHei", sans-serif';
+    c.fillText('数', x + 48, y + 50); c.fillText('学', x + 48, y + 92); c.fillText('美', x + 48, y + 134);
+    // 几何城市剪影
+    const bCols = ['#38bdf8', '#fb923c', '#34d399', '#818cf8'];
+    for (let i = 0; i < 6; i++) {
+      c.fillStyle = bCols[i % 4];
+      const bh = 62 + (i % 3) * 28;
+      c.fillRect(x + 96 + i * 20, y + h - bh - 12, 16, bh);
+    }
+    // 「MATH」多彩倾斜艺术字
+    c.save();
+    c.translate(x + 286, y + 92); c.rotate(-0.18);
+    ['M', 'A', 'T', 'H'].forEach((ch, idx) => {
+      c.fillStyle = ['#ec4899', '#8b5cf6', '#06b6d4', '#f59e0b'][idx];
+      c.font = '900 56px "Arial Black", sans-serif';
+      c.fillText(ch, (idx - 1.5) * 34, (idx % 2) * 10 - 6);
+    });
+    c.restore();
+    // 中段核心蓝框：DNA 双螺旋 + 维特鲁威人圆环 + 红色大 π + 原子轨道
+    c.fillStyle = '#5bb7e8'; c.fillRect(x + 412, y + 16, 232, h - 32);
+    c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.strokeRect(x + 416, y + 20, 224, h - 40);
+    // DNA
+    c.strokeStyle = '#fde047'; c.lineWidth = 3;
+    for (let dy = 0; dy < 120; dy += 12) {
+      const ox = Math.sin(dy * 0.08) * 14;
+      c.beginPath(); c.moveTo(x + 448 - ox, y + 36 + dy); c.lineTo(x + 448 + ox, y + 36 + dy); c.stroke();
+    }
+    // 维特鲁威人金环
+    c.strokeStyle = '#fef08a'; c.lineWidth = 3;
+    c.beginPath(); c.arc(x + 506, y + 96, 30, 0, Math.PI * 2); c.stroke();
+    c.strokeRect(x + 482, y + 72, 48, 48);
+    // 红色大 π
+    c.fillStyle = '#e11d48'; c.font = '900 76px Georgia, serif';
+    c.fillText('π', x + 566, y + 98);
+    // 原子轨道
+    c.strokeStyle = '#f43f5e'; c.lineWidth = 2.2;
+    for (let a = 0; a < 3; a++) {
+      c.save(); c.translate(x + 616, y + 96); c.rotate(a * Math.PI / 3);
+      c.beginPath(); c.ellipse(0, 0, 22, 9, 0, 0, Math.PI * 2); c.stroke(); c.restore();
+    }
+    // 机械臂执画笔
+    c.strokeStyle = '#6366f1'; c.lineWidth = 14; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(x + 686, y + 122); c.lineTo(x + 754, y + 84); c.lineTo(x + 812, y + 104); c.stroke();
+    c.fillStyle = '#cbd5e1'; c.beginPath(); c.arc(x + 754, y + 84, 12, 0, Math.PI * 2); c.fill();
+    // 右侧新能源汽车橙灰线框
+    c.strokeStyle = '#f97316'; c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(x + 858, y + 138); c.lineTo(x + 876, y + 98); c.lineTo(x + 952, y + 98);
+    c.lineTo(x + 986, y + 138); c.closePath(); c.stroke();
+    c.fillStyle = '#334155';
+    c.beginPath(); c.arc(x + 886, y + 142, 16, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(x + 962, y + 142, 16, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#f59e0b'; c.fillRect(x, y + h - 10, w, 10);
+  });
+
+  // 41c. 03 应用美（卫星/芯片/应用美 + 风电光伏新能源 + 欧翼门 CH3OH/BEV 车 + 南宁天际线 + 数字交互大屏 + 商科电脑）
+  reg('mural_03_yingyong', 8, 6552, 1008, 192, (c, x, y, w, h) => {
+    const bg = c.createLinearGradient(x, y, x, y + h);
+    bg.addColorStop(0, '#f0f9ff'); bg.addColorStop(0.65, '#e0f2fe'); bg.addColorStop(1, '#dcfce7');
+    c.fillStyle = bg; c.fillRect(x, y, w, h);
+    // 卫星 + 芯片圆环 + 「应用美」
+    c.strokeStyle = '#10b981'; c.lineWidth = 4;
+    c.beginPath(); c.arc(x + 78, y + 92, 34, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = '#f59e0b'; c.lineWidth = 3;
+    c.beginPath(); c.arc(x + 78, y + 92, 22, 0, Math.PI * 2); c.stroke();
+    c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.fillStyle = '#0f766e'; c.font = '900 32px "Microsoft YaHei", sans-serif';
+    c.fillText('应用美', x + 126, y + 84);
+    c.fillStyle = '#ef4444'; c.font = 'bold 12px Arial, sans-serif';
+    c.fillText('Beauty of Applications', x + 128, y + 114);
+    // 风力发电机 + 新能源汽车
+    c.strokeStyle = '#64748b'; c.lineWidth = 3;
+    for (const wx of [266, 304]) {
+      c.beginPath(); c.moveTo(x + wx, y + h - 22); c.lineTo(x + wx, y + 54); c.stroke();
+      for (let b = 0; b < 3; b++) {
+        const a = b * 2.09 + 0.4;
+        c.beginPath(); c.moveTo(x + wx, y + 54); c.lineTo(x + wx + Math.cos(a) * 24, y + 54 + Math.sin(a) * 24); c.stroke();
+      }
+    }
+    // 欧翼门 CH3OH / BEV 概念车
+    c.strokeStyle = '#475569'; c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(x + 372, y + 132); c.lineTo(x + 356, y + 72); c.lineTo(x + 392, y + 94);
+    c.lineTo(x + 436, y + 94); c.lineTo(x + 472, y + 72); c.lineTo(x + 456, y + 132); c.closePath(); c.stroke();
+    c.textAlign = 'center'; c.fillStyle = '#e11d48'; c.font = '900 18px Arial, sans-serif';
+    c.fillText('CH3OH · BEV', x + 414, y + 118);
+    // 青绿城市天际线
+    const skyCols = ['#0ea5e9', '#14b8a6', '#38bdf8', '#22c55e', '#0284c7'];
+    for (let i = 0; i < 8; i++) {
+      c.fillStyle = skyCols[i % 5];
+      const bh = 48 + ((i * 29) % 72);
+      c.fillRect(x + 516 + i * 24, y + h - bh - 16, 18, bh);
+    }
+    // 数字交互屏幕 + 商科电脑
+    c.fillStyle = '#3b82f6'; c.fillRect(x + 742, y + 56, 74, 54);
+    c.fillStyle = '#fde047'; c.fillRect(x + 750, y + 66, 26, 32);
+    c.fillStyle = '#34d399'; c.fillRect(x + 782, y + 76, 26, 22);
+    c.fillStyle = '#f97316'; c.fillRect(x + 876, y + 68, 96, 62);
+    c.fillStyle = '#ffffff'; c.fillRect(x + 884, y + 76, 80, 44);
+    c.fillStyle = '#0f172a'; c.font = 'bold 14px "Microsoft YaHei", sans-serif';
+    c.fillText('智慧数科', x + 924, y + 98);
+    c.fillStyle = '#22c55e'; c.fillRect(x, y + h - 10, w, 10);
+  });
+
+  // 41d. 04 技术美（竖排技术美 + 书本飞跃学子 + PHP/C++ 代码窗 + 数字画笔 + NEWS 天平 + DNA 科学长廊）
+  reg('mural_04_jishu', 8, 6752, 1008, 192, (c, x, y, w, h) => {
+    const bg = c.createLinearGradient(x, y, x + w, y);
+    bg.addColorStop(0, '#bae6fd'); bg.addColorStop(0.5, '#e0f2fe'); bg.addColorStop(1, '#dcfce7');
+    c.fillStyle = bg; c.fillRect(x, y, w, h);
+    // 左侧竖排「技术美」
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#0f172a'; c.font = '900 30px "Microsoft YaHei", sans-serif';
+    c.fillText('技', x + 44, y + 48); c.fillText('术', x + 44, y + 90); c.fillText('美', x + 44, y + 132);
+    // 彩虹音乐飞跃弧线
+    c.strokeStyle = '#38bdf8'; c.lineWidth = 10;
+    c.beginPath(); c.moveTo(x + 86, y + 148); c.quadraticCurveTo(x + 190, y + 32, x + 286, y + 106); c.stroke();
+    c.strokeStyle = '#facc15'; c.lineWidth = 6;
+    c.beginPath(); c.moveTo(x + 86, y + 158); c.quadraticCurveTo(x + 190, y + 46, x + 286, y + 116); c.stroke();
+    // PHP / C++ 代码窗口
+    c.fillStyle = '#1e3a8a'; c.fillRect(x + 312, y + 32, 118, 116);
+    c.fillStyle = '#38bdf8'; c.fillRect(x + 312, y + 32, 118, 22);
+    c.fillStyle = '#ffffff'; c.font = '900 22px monospace';
+    c.fillText('PHP', x + 371, y + 84);
+    c.fillStyle = '#4ade80'; c.font = 'bold 16px monospace';
+    c.fillText('</ >  C++', x + 371, y + 118);
+    // 数字艺术画笔 + NEWS 天平
+    c.fillStyle = '#f59e0b'; c.beginPath(); c.arc(x + 506, y + 94, 34, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ec4899'; c.beginPath(); c.arc(x + 536, y + 74, 18, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#1e293b'; c.fillRect(x + 592, y + 54, 108, 84);
+    c.fillStyle = '#f8fafc'; c.fillRect(x + 598, y + 60, 96, 72);
+    c.fillStyle = '#0284c7'; c.font = '900 26px Arial, sans-serif';
+    c.fillText('NEWS', x + 646, y + 96);
+    // 天平
+    c.strokeStyle = '#d97706'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(x + 748, y + 52); c.lineTo(x + 748, y + 142); c.stroke();
+    c.beginPath(); c.moveTo(x + 716, y + 72); c.lineTo(x + 780, y + 72); c.stroke();
+    // 右侧芯片数据流
+    c.strokeStyle = '#0ea5e9'; c.lineWidth = 3;
+    for (let k = 0; k < 5; k++) {
+      c.strokeRect(x + 818 + k * 34, y + 62 + (k % 2) * 18, 24, 52);
+    }
+    c.fillStyle = '#0284c7'; c.fillRect(x, y + h - 10, w, 10);
+  });
+
+  // 41e. 吉美隧道口左侧三角区「快乐学习」+ 右侧三角区「健康成长」（1:1 复刻方案第 6 页实拍图！）
+  reg('mural_tri_left', 8, 6952, 496, 196, (c, x, y, w, h) => {
+    const bg = c.createLinearGradient(x, y, x + w, y + h);
+    bg.addColorStop(0, '#dff4ff'); bg.addColorStop(1, '#f4fbff');
+    c.fillStyle = bg; c.fillRect(x, y, w, h);
+    // 彩色弧带
+    c.fillStyle = '#bae6fd';
+    c.beginPath(); c.moveTo(x, y + h); c.lineTo(x, y + 32); c.lineTo(x + w, y + h - 38); c.lineTo(x + w, y + h); c.closePath(); c.fill();
+    // 立体蓝白「快乐学习」大字
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 76px "Microsoft YaHei", sans-serif';
+    c.fillStyle = '#0284c7'; c.fillText('快 乐 学 习', x + w * 0.46 + 4, y + h * 0.56 + 4);
+    c.fillStyle = '#7dd3fc'; c.fillText('快 乐 学 习', x + w * 0.46, y + h * 0.56);
+    c.strokeStyle = '#0369a1'; c.lineWidth = 3; c.strokeText('快 乐 学 习', x + w * 0.46, y + h * 0.56);
+    // 装饰小元素（书本/太阳/画笔）
+    c.fillStyle = '#f59e0b'; c.beginPath(); c.arc(x + 42, y + 48, 18, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ec4899'; c.fillRect(x + 28, y + h - 42, 42, 26);
+    c.fillStyle = '#22c55e'; c.fillRect(x + w - 76, y + h - 36, 54, 22);
+  });
+
+  reg('mural_tri_right', 516, 6952, 496, 196, (c, x, y, w, h) => {
+    const bg = c.createLinearGradient(x, y, x + w, y + h);
+    bg.addColorStop(0, '#f4fbff'); bg.addColorStop(1, '#e0f7fa');
+    c.fillStyle = bg; c.fillRect(x, y, w, h);
+    c.fillStyle = '#bbf7d0';
+    c.beginPath(); c.moveTo(x, y + h); c.lineTo(x, y + h - 42); c.lineTo(x + w, y + 28); c.lineTo(x + w, y + h); c.closePath(); c.fill();
+    // 立体绿白「健康成长」大字
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 76px "Microsoft YaHei", sans-serif';
+    c.fillStyle = '#059669'; c.fillText('健 康 成 长', x + w * 0.54 + 4, y + h * 0.56 + 4);
+    c.fillStyle = '#6ee7b7'; c.fillText('健 康 成 长', x + w * 0.54, y + h * 0.56);
+    c.strokeStyle = '#047857'; c.lineWidth = 3; c.strokeText('健 康 成 长', x + w * 0.54, y + h * 0.56);
+    // 装饰博士帽与彩虹飘带
+    c.fillStyle = '#6366f1'; c.fillRect(x + w - 82, y + 24, 46, 22);
+    c.fillStyle = '#f43f5e'; c.beginPath(); c.arc(x + 56, y + h - 32, 16, 0, Math.PI * 2); c.fill();
+  });
+
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -1963,6 +2215,33 @@ window.XSH.createSignage = function (gl) {
     pushV(p0, uv[0], uv[3]); pushV(p2, uv[2], uv[1]); pushV(p3, uv[0], uv[1]);
   }
 
+  // 变高梯形/三角形彩绘墙专用四边形（支持左右不等高 h0->h1 与长卷连续子区间 UV uFrac0..uFrac1）
+  function addTrapezoidSignQuad(x0, y0, z0, h0, x1, y1, z1, h1, nx, nz, slotId, emissive, uFrac0, uFrac1) {
+    const uv = slots[slotId];
+    if (!uv) return;
+    const l = Math.hypot(nx, nz) || 1;
+    const ux = nx / l, uz = nz / l;
+    const em = emissive || 0;
+    const rx = uz, rz = -ux;
+    let a0 = [x0, y0, z0], a1 = [x1, y1, z1];
+    let ha = h0, hb = h1;
+    const f0 = (uFrac0 !== undefined) ? uFrac0 : 0.0;
+    const f1 = (uFrac1 !== undefined) ? uFrac1 : 1.0;
+    if ((x1 - x0) * rx + (z1 - z0) * rz < 0) {
+      a0 = [x1, y1, z1]; a1 = [x0, y0, z0];
+      ha = h1; hb = h0;
+    }
+    const u0 = uv[0] + (uv[2] - uv[0]) * f0;
+    const u1 = uv[0] + (uv[2] - uv[0]) * f1;
+    const p0 = [a0[0], a0[1], a0[2]];
+    const p1 = [a1[0], a1[1], a1[2]];
+    const p2 = [a1[0], a1[1] + hb, a1[2]];
+    const p3 = [a0[0], a0[1] + ha, a0[2]];
+    const pushV = (p, u, v) => signVerts.push(p[0], p[1], p[2], ux, 0, uz, u, v, em);
+    pushV(p0, u0, uv[3]); pushV(p1, u1, uv[3]); pushV(p2, u1, uv[1]);
+    pushV(p0, u0, uv[3]); pushV(p2, u1, uv[1]); pushV(p3, u0, uv[1]);
+  }
+
   return {
     tex,
     slots,
@@ -1970,6 +2249,7 @@ window.XSH.createSignage = function (gl) {
     addSignQuad,
     pushSignQuadTo,
     addSlopedSignQuad,
+    addTrapezoidSignQuad,
     uploadBuffer() {
       const buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
